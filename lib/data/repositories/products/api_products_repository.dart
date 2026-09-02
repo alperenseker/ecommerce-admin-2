@@ -1,0 +1,444 @@
+import 'package:cwt_ecommerce_admin_panel/data/abstract/api_base_repository.dart';
+import 'package:cwt_ecommerce_admin_panel/data/repositories/products/products_repository.dart';
+import 'package:flutter/services.dart';
+import 'package:get/get.dart';
+import '../../../features/product_management/models/product_model.dart';
+import 'package:t_utils/t_utils.dart';
+import '../../../utils/constants/text_strings.dart';
+
+class ApiProductRepository extends TApiRepositoryController<ProductModel>
+    implements ProductRepository {
+  static ApiProductRepository get instance => Get.find();
+
+  ApiProductRepository()
+      : super(
+          fromJson: (json) => ProductModel.fromJson(json),
+          toJson: (item) => {
+            'Name': item.title,
+            // 'LowerTitle': item.lowerTitle,
+            'Description': item.description ?? '',
+            'Sku': item.sku ?? '',
+            'Price': item.price,
+            // 'SalePrice': item.salePrice,
+            'MainImage': item.thumbnail ?? '',
+            'Images': item.images?.join(',') ?? '',
+            // 'ProductType': item.productType.name,
+            'StockAmount': item.getStockTotal,
+            // 'IsOutOfStock': !item.isInStock,
+            // 'SoldQuantity': item.soldQuantity,
+            // 'Brand': item.brand?.toJson(),
+            // 'Tags': item.tags,
+            // 'CategoryIds': item.categoryIds,
+            // 'Categories': item.categories?.map((c) => c.toJson()).toList(),
+            // 'Unit': item.unit?.toJson(),
+            // 'Attributes': item.attributes?.map((attr) => attr.toJson()).toList(),
+            // 'Variations':
+            //     item.variations?.map((variation) => variation.toJson()).toList(),
+            // 'IsRecommended': item.isRecommended,
+            'IsFeatured': item.isFeatured ?? false,
+            'IsActive': item.isActive ?? true,
+            // 'IsDraft': item.isDraft,
+            // 'IsDeleted': item.isDeleted,
+            // 'OnSale': item.isOnSale,
+            // 'SaleStartDate': saleStartDate?.toIso8601String(),
+            // 'SaleEndDate': saleEndDate?.toIso8601String(),
+            // 'Views': views,
+            // 'Rating': rating,
+            // 'RatingCount': ratingCount,
+            // 'ReviewsCount': reviewsCount,
+            // 'Likes': likes,
+            // New review distribution fields
+            // 'FiveStarCount': fiveStarCount,
+            // 'FourStarCount': fourStarCount,
+            // 'ThreeStarCount': threeStarCount,
+            // 'TwoStarCount': twoStarCount,
+            // 'OneStarCount': oneStarCount,
+            // 'CreatedBy': createdBy,
+            // 'CreatedAt': createdAt?.toIso8601String(),
+            // 'UpdatedBy': updatedBy,
+            // 'UpdatedAt': updatedAt?.toIso8601String(),
+
+            // Api Fields
+            'CategoryId': item.categoryId ?? '',
+            'ErpProductId': item.erpProductId ?? '',
+            'Barcode': item.barcode ?? '',
+            'ShortDescription': item.shortDescription ?? '',
+            'OldPrice': item.oldPrice ?? 0,
+            'VatRate': item.vatRate?.toString() ?? '',
+            'StockStatus': item.stockStatus?.toString() ?? '',
+            'Weight': item.weight ?? 0,
+            'Depth': item.depth ?? 0,
+            'Width': item.width ?? 0,
+            'Height': item.height ?? 0,
+            'Color': item.color ?? '',
+            'Size': item.size ?? '',
+            'VideoUrl': item.videoUrl ?? '',
+            'Slug': item.slug ?? '',
+            'MetaTitle': item.metaTitle ?? '',
+            'MetaDescription': item.metaDescription ?? '',
+            'IsNewArrival': item.isNewArrival ?? true,
+            'Status': item.status ?? '',
+            // 'LastSyncedAt': lastSyncedAt?.toIso8601String(),
+            // 'SyncStatus': syncStatus,
+            // 'PublishedAt': publishedAt?.toIso8601String(),
+          },
+          getId: (item) => item.id,
+        );
+
+  @override
+  String getEndpoint() => 'products';
+
+  @override
+  Future<String> addItem(ProductModel item) async {
+    try {
+      final response = await dio.post(
+        getEndpoint(),
+        data: item.toJson(),
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final data = response.data;
+        if (data['Success'] == true) {
+          // Return the ProductId from the created product
+          return data['Data']['ProductId'] ?? '';
+        } else {
+          throw Exception(data['Message'] ?? 'Failed to create product');
+        }
+      } else {
+        throw Exception('Failed to create product: ${response.statusCode}');
+      }
+    } on FormatException catch (_) {
+      throw const TFormatException();
+    } on PlatformException catch (e) {
+      throw TPlatformException(e.code).message;
+    } catch (e) {
+      throw TTexts.somethingWentWrong.tr;
+    }
+  }
+
+  /// Faz 23 — panelin ürün listesi **yönetim bağlamında** okunur.
+  ///
+  /// `admin=true` olmadan API kapsamı uygulamıyor (Faz 20 kararı: müşteri
+  /// çıktısı değişmesin diye yönetim bağlamı ayrı bir parametreyle
+  /// isteniyor) — yani bu parametre gitmezse panel kapsam dışı ürünleri
+  /// **görmeye** devam ederdi. [erpSource] yalnız superAdmin'in üst çubuktaki
+  /// süzgeci; kapsamın yerine geçmez, üstüne biner.
+  @override
+  Future<List<ProductModel>> fetchAllItems({String? erpSource}) async {
+    try {
+      final response = await dio.get(
+        getEndpoint(),
+        queryParameters: {
+          'pageSize': 3500,
+          'admin': true,
+          if (erpSource != null && erpSource.isNotEmpty) 'erpSource': erpSource,
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final data = response.data;
+        if (data['Success'] == true) {
+          final List<dynamic> productsJson = data['Data'] ?? [];
+          return productsJson
+              .map((json) => ProductModel.fromJson(json))
+              .toList();
+        } else {
+          throw Exception(data['Message'] ?? 'Failed to fetch products');
+        }
+      } else {
+        throw Exception('Failed to fetch products: ${response.statusCode}');
+      }
+    } on FormatException catch (_) {
+      throw const TFormatException();
+    } on PlatformException catch (e) {
+      throw TPlatformException(e.code).message;
+    } catch (e) {
+      throw TTexts.somethingWentWrong.tr;
+    }
+  }
+
+  @override
+  Future<List<ProductModel>> fetchPaginatedItems(int limit) async {
+    try {
+      // Yönetim bağlamı: kapsam sunucuda uygulansın (Faz 20).
+      final response = await dio.get(
+        getEndpoint(),
+        queryParameters: {'page': 1, 'pageSize': limit, 'admin': true},
+      );
+
+      if (response.statusCode == 200) {
+        final data = response.data;
+        if (data['Success'] == true) {
+          final List<dynamic> productsJson = data['Data'] ?? [];
+          return productsJson
+              .map((json) => ProductModel.fromJson(json))
+              .toList();
+        } else {
+          throw Exception(data['Message'] ?? 'Failed to fetch products');
+        }
+      } else {
+        throw Exception('Failed to fetch products: ${response.statusCode}');
+      }
+    } on FormatException catch (_) {
+      throw const TFormatException();
+    } on PlatformException catch (e) {
+      throw TPlatformException(e.code).message;
+    } catch (e) {
+      print(e.toString());
+      throw TTexts.somethingWentWrong.tr;
+    }
+  }
+
+@override
+  Future<List<ProductModel>> fetchPaginatedItemsWithPageAndLimit(
+      int page, int limit) async {
+    try {
+      // Yönetim bağlamı: kapsam sunucuda uygulansın (Faz 20).
+      final response = await dio.get(
+        getEndpoint(),
+        queryParameters: {'page': page, 'pageSize': limit, 'admin': true},
+      );
+
+      if (response.statusCode == 200) {
+        final data = response.data;
+        if (data['Success'] == true) {
+          final List<dynamic> productsJson = data['Data'] ?? [];
+          return productsJson
+              .map((json) => ProductModel.fromJson(json))
+              .toList();
+        } else {
+          throw Exception(data['Message'] ?? 'Failed to fetch products');
+        }
+      } else {
+        throw Exception('Failed to fetch products: ${response.statusCode}');
+      }
+    } on FormatException catch (_) {
+      throw const TFormatException();
+    } on PlatformException catch (e) {
+      throw TPlatformException(e.code).message;
+    } catch (e) {
+      print(e.toString());
+      throw TTexts.somethingWentWrong.tr;
+    }
+  }
+
+  /// Yönetim bağlamı: kapsam dışı ürün burada **404** döner (Faz 20).
+  /// Müşteri tarafı `admin=true` göndermediği için etkilenmiyor.
+  @override
+  Future<ProductModel> fetchSingleItem(String id) async {
+    try {
+      final response = await dio.get(
+        '${getEndpoint()}/$id',
+        queryParameters: {'admin': true},
+      );
+
+      if (response.statusCode == 200) {
+        final data = response.data;
+        if (data['Success'] == true) {
+          return ProductModel.fromJson(data['Data']);
+        } else {
+          throw Exception(data['Message'] ?? 'Failed to fetch product');
+        }
+      } else {
+        throw Exception('Failed to fetch product: ${response.statusCode}');
+      }
+    } on FormatException catch (_) {
+      throw const TFormatException();
+    } on PlatformException catch (e) {
+      throw TPlatformException(e.code).message;
+    } catch (e) {
+      throw TTexts.somethingWentWrong.tr;
+    }
+  }
+
+  @override
+  Future<void> updateItem(ProductModel item) async {
+    try {
+      final encodedId = Uri.encodeComponent(item.id);
+
+      print(encodedId);
+
+      // PUT gövdesi yalnız panelin sahibi olduğu 10 alan (Faz 2 API kilidi).
+      // toJson() geniştir ve POST'ta kullanılıyor — burada kullanılmaz,
+      // yoksa API 1C'nin alanlarını gördüğü için 400 döner.
+      final data = item.toUpdateJson();
+
+      print(data);
+
+      print('${getEndpoint()}/$encodedId');
+
+      final response = await dio.put(
+        '${getEndpoint()}/$encodedId',
+        data: data,
+      );
+
+      if (response.statusCode != 200 && response.statusCode != 204) {
+        final data = response.data;
+        throw Exception(data['Message'] ?? 'Failed to update product');
+      }
+    } on FormatException catch (_) {
+      throw const TFormatException();
+    } on PlatformException catch (e) {
+      throw TPlatformException(e.code).message;
+    } catch (e) {
+      print(e.toString());
+      throw TTexts.somethingWentWrong.tr;
+    }
+  }
+
+  @override
+  Future<void> updateItemRecord(ProductModel item) async {
+    try {
+      return await updateItem(item);
+    } catch (e) {
+      throw handleException(e);
+    }
+  }
+
+  @override
+  Future<void> updateSingleField(String id, Map<String, dynamic> json) async {
+    try {
+      final product = await fetchSingleItem(id);
+
+      // Geniş harita yalnız modeli yeniden kurmak için; PUT gövdesini
+      // updateItem → toUpdateJson() 10 alana indiriyor.
+      // Liste ekranındaki anahtarlar (IsActive / IsFeatured / IsNewArrival)
+      // bu 10 alanın içinde, yani aç/kapa çalışmaya devam ediyor.
+      final updatedMap = {
+        ...product.toJson(),
+        ...json, // this automatically overrides keys
+      };
+
+      final updatedProduct = ProductModel.fromJson(updatedMap);
+
+      await updateItem(updatedProduct);
+    } catch (e) {
+      throw handleException(e);
+    }
+  }
+
+  @override
+  Future<void> deleteItem(ProductModel item) async {
+    try {
+      final response = await dio.delete('${getEndpoint()}/${item.id}');
+
+      if (response.statusCode != 200 && response.statusCode != 204) {
+        final data = response.data;
+        throw Exception(data['Message'] ?? 'Failed to delete product');
+      }
+    } on FormatException catch (_) {
+      throw const TFormatException();
+    } on PlatformException catch (e) {
+      throw TPlatformException(e.code).message;
+    } catch (e) {
+      throw TTexts.somethingWentWrong.tr;
+    }
+  }
+
+  @override
+  Future<List<ProductModel>> getAllRetailerProducts(String retailerId) async {
+    try {
+      // Assuming there's a retailerId query parameter
+      final response = await dio.get('${getEndpoint()}?retailerId=$retailerId');
+
+      if (response.statusCode == 200) {
+        final data = response.data;
+        if (data['Success'] == true) {
+          final List<dynamic> productsJson = data['Data'] ?? [];
+          return productsJson
+              .map((json) => ProductModel.fromJson(json))
+              .toList();
+        } else {
+          throw Exception(
+              data['Message'] ?? 'Failed to fetch retailer products');
+        }
+      } else {
+        throw Exception(
+            'Failed to fetch retailer products: ${response.statusCode}');
+      }
+    } on FormatException catch (_) {
+      throw const TFormatException();
+    } on PlatformException catch (e) {
+      throw TPlatformException(e.code).message;
+    } catch (e) {
+      throw TTexts.somethingWentWrong.tr;
+    }
+  }
+
+  /// Faz 22 — sipariş düzenlemedeki ürün seçicisi. `admin=true` kapsamı,
+  /// `erpSource` ise **siparişin şirketini** uyguluyor; ikisi de sunucuda.
+  /// Pasif ürünler de listeleniyor: admin bir siparişe elle eklerken ürünün
+  /// sitede yayında olması gerekmiyor.
+  @override
+  Future<List<ProductModel>> searchProductsByErpSource(
+    String query,
+    String erpSource, {
+    String? userId,
+    int limit = 20,
+  }) async {
+    try {
+      final response = await dio.get(
+        getEndpoint(),
+        queryParameters: {
+          'search': query,
+          'erpSource': erpSource,
+          'admin': true,
+          'page': 1,
+          'pageSize': limit,
+          // Fiyat siparişin müşterisine göre çözülsün: admin kendi fiyat
+          // listesini değil, müşterinin göreceği fiyatı görmeli.
+          if (userId != null && userId.isNotEmpty) 'userId': userId,
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final data = response.data;
+        if (data['Success'] == true) {
+          final List<dynamic> productsJson = data['Data'] ?? [];
+          return productsJson
+              .map((json) => ProductModel.fromJson(json))
+              .toList();
+        } else {
+          throw Exception(data['Message'] ?? 'Failed to search products');
+        }
+      } else {
+        throw Exception('Failed to search products: ${response.statusCode}');
+      }
+    } on FormatException catch (_) {
+      throw const TFormatException();
+    } on PlatformException catch (e) {
+      throw TPlatformException(e.code).message;
+    } catch (e) {
+      throw handleException(e);
+    }
+  }
+
+  @override
+  Future<List<ProductModel>> searchProducts(String query) async {
+    try {
+      final response = await dio
+          .get('${getEndpoint()}?search=$query&pageSize=5&isActive=true');
+
+      if (response.statusCode == 200) {
+        final data = response.data;
+        if (data['Success'] == true) {
+          final List<dynamic> productsJson = data['Data'] ?? [];
+          return productsJson
+              .map((json) => ProductModel.fromJson(json))
+              .take(5)
+              .toList();
+        } else {
+          throw Exception(data['Message'] ?? 'Failed to search products');
+        }
+      } else {
+        throw Exception('Failed to search products: ${response.statusCode}');
+      }
+    } on FormatException catch (_) {
+      throw const TFormatException();
+    } on PlatformException catch (e) {
+      throw TPlatformException(e.code).message;
+    } catch (e) {
+      throw TTexts.somethingWentWrong.tr;
+    }
+  }
+}

@@ -1,0 +1,109 @@
+name: cwt_ecommerce_admin_panel
+description: "A new Flutter project."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.1
+
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_web_plugins: # Use this for URL Strategy without #
+    sdk: flutter
+
+
+  # Custom Packages
+  t_overlay_notification: ^1.1.0
+  t_utils: ^0.0.4
+
+
+
+  # Utility Packages
+  cached_network_image: ^3.4.1
+  intl: ^0.20.2
+  uuid: ^4.5.2
+  lottie: ^3.3.1
+  clipboard: ^0.1.3
+  image_picker: ^1.2.1
+  flutter_quill: ^11.5.0
+  url_launcher: ^6.3.2
+  flutter_dropzone: ^4.2.1
+  flutter_rating_bar: ^4.0.1
+  flutter_colorpicker: ^1.1.0
+  omni_datetime_picker: ^2.3.1
+  multi_select_flutter: ^4.1.3
+  image_picker_web: ^4.0.0
+
+  # Web Specific
+  web: ^1.1.1
+  http: ^1.6.0
+  fl_chart: ^1.1.1
+  universal_html: ^2.3.0
+
+  # Icons
+  cupertino_icons: ^1.0.8
+
+  # State Management
+  get: ^4.7.2
+  get_storage: ^2.1.1
+
+  # Chat
+  signalr_netcore: ^1.4.4
+  audioplayers: ^6.5.1
+  audio_waveforms: ^1.3.0
+  flutter_chat_ui: ^1.6.15
+  flutter_chat_types: ^3.6.2
+  supabase_flutter: ^2.10.3
+  shared_preferences: ^2.5.4
+  dio: ^5.9.1
+  data_table_2: ^2.7.2
+
+
+
+  #--------------- ./ PACKAGES END ------------------#
+
+# iconsax 0.0.8 ships 32 icons with invalid codepoints (0x0-0x1f) that crash
+# the icon tree-shaker during "flutter build web". vendor/iconsax is the same
+# package with those unused, broken declarations removed.
+dependency_overrides:
+  iconsax:
+    path: vendor/iconsax
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+
+flutter:
+  uses-material-design: true
+
+  #--------------- LOCAL ASSETS ------------------#
+  assets:
+    - assets/logos/
+    - assets/images/content/
+    - assets/images/animations/
+    - assets/icons/payment_methods/
+    - assets/temp/
+
+  #--------------- LOCAL FONTS ------------------#
+  fonts:
+    - family: Urbanist
+      fonts:
+        - asset: assets/fonts/urbanist/Urbanist-Light.ttf
+          weight: 300
+        - asset: assets/fonts/urbanist/Urbanist-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/urbanist/Urbanist-Italic.ttf
+          style: italic
+        - asset: assets/fonts/urbanist/Urbanist-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/urbanist/Urbanist-MediumItalic.ttf
+          weight: 500
+          style: italic
+        - asset: assets/fonts/urbanist/Urbanist-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/urbanist/Urbanist-Bold.ttf
+          weight: 800

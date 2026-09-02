@@ -1,0 +1,47 @@
+# =====================================================================
+#  FORES ADMIN PANELİ (Flutter web) — derin bağlantı / sayfa yenileme
+# =====================================================================
+#
+#  SORUN: panel `usePathUrlStrategy()` kullanıyor (main.dart), yani adres
+#  çubuğunda gerçek yollar var: /admin/erp-sources, /admin/products …
+#  Uygulama açıkken yönlendirme tarayıcı içinde olur, sunucuya sorulmaz.
+#  Ama F5 / doğrudan bağlantı / yeni sekme durumunda tarayıcı O YOLU
+#  SUNUCUDAN ister ve diskte öyle bir dosya olmadığı için Apache 404 döner.
+#  Kullanıcı panelden atılmış gibi görünür (oturum aslında duruyor: jeton
+#  localStorage'da ve main.dart ilk kare çizilmeden önce geri yüklüyor).
+#
+#  ÇÖZÜM: var olmayan her yolu panelin giriş dosyasına ver. Flutter/GetX
+#  adresi kendisi çözer; tanımadığı bir yol gelirse `unknownRoute`
+#  (app.dart) panelin kendi 404 ekranını gösterir — o ekranda panele
+#  dönüş düğmesi zaten var.
+#
+#  ⚠️ BU DOSYA `web/` ALTINDA DURUYOR ki `flutter build web` her
+#     derlemede `build/web/` içine kopyalasın ve sunucuya giden pakette
+#     kendiliğinden bulunsun. Sunucuda /admin/ kökünde olmalı.
+#
+#  ⚠️ Sunucu Plesk + nginx(ön) + Apache(arka). `.htaccess` bugün işleniyor
+#     (ölçüldü: /admin/.htaccess -> 403, 404 gövdesini Apache üretiyor).
+#     İleride Plesk'te "statik dosyaları nginx doğrudan sunsun" açılırsa bu
+#     dosya devre dışı kalır; o durumda aynı kural nginx tarafında
+#     `try_files $uri $uri/ /admin/index.html;` olarak yazılmalı.
+# =====================================================================
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /admin/
+
+    # 1) Gerçekten var olan dosya ya da dizin ise dokunma.
+    #    (main.dart.js, assets/…, canvaskit/… hepsi buradan geçer.)
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # 2) Bilinen dosya uzantıları: yoksa GERÇEK 404 dönsün.
+    #    Bu satır olmasaydı yanlış yazılmış bir .js isteği index.html
+    #    (HTML) döndürür ve tarayıcı "Unexpected token '<'" derdi —
+    #    hata ayıklaması zor, sebebi görünmez bir sınıf hata.
+    RewriteRule \.(js|mjs|css|map|json|wasm|png|jpe?g|gif|svg|webp|ico|bmp|woff2?|ttf|otf|eot|txt|xml|mp4|webm|pdf)$ - [L]
+
+    # 3) Kalan her şey panelin giriş dosyasına (SPA girişi).
+    RewriteRule ^ index.html [L]
+</IfModule>
