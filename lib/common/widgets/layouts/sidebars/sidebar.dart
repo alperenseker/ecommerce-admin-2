@@ -76,6 +76,9 @@ class TSidebar extends StatelessWidget {
                           roleController.hasPermission(role, Permission.viewCategory)
                               ? TMenuItem(route: TRoutes.categories, icon: Iconsax.category_2, itemName: TTexts.sidebarCategories.tr,)
                               : SizedBox.shrink(),
+                          roleController.hasPermission(role, Permission.viewCategory)
+                              ? TMenuItem(route: TRoutes.categoryProducts, icon: Iconsax.box, itemName: TTexts.sidebarCategoryProducts.tr)
+                              : SizedBox.shrink(),
                           // roleController.hasPermission(role, Permission.viewSubCategory)
                           //     ? TMenuItem(route: TRoutes.subCategories, icon: Iconsax.category5, itemName: TTexts.sidebarSubCategories.tr,)
                           //     : SizedBox.shrink(),

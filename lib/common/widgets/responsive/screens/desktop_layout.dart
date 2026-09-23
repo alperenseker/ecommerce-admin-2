@@ -18,19 +18,25 @@ class DesktopLayout extends StatelessWidget {
     return SafeArea(
       child: Scaffold(
         key: scaffoldKey,
-        body: Row(
-          children: [
-            const Expanded(child: TSidebar()), // Sidebar
-            Expanded(
-              flex: 5,
-              child: Column(
-                children: [
-                  THeader(scaffoldKey: scaffoldKey), // Header
-                  Expanded(child: body ?? Container()), // Body
-                ],
-              ),
-            ),
-          ],
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            // Sidebar ekranın 1/6'sı; tablet görünümü kapalı olduğundan dar
+            // ekranlarda menü yazıları sığsın diye en az 220px.
+            final sidebarWidth = constraints.maxWidth / 6 < 220 ? 220.0 : constraints.maxWidth / 6;
+            return Row(
+              children: [
+                SizedBox(width: sidebarWidth, child: const TSidebar()), // Sidebar
+                Expanded(
+                  child: Column(
+                    children: [
+                      THeader(scaffoldKey: scaffoldKey), // Header
+                      Expanded(child: body ?? Container()), // Body
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:cwt_ecommerce_admin_panel/data/abstract/base_repository.dart';
 
+import '../../../features/product_management/models/product_import_result_model.dart';
 import '../../../features/product_management/models/product_model.dart';
 
 abstract class ProductRepository
@@ -29,4 +32,27 @@ abstract class ProductRepository
   });
   Future<List<ProductModel>> fetchPaginatedItemsWithPageAndLimit(
       int page, int limit);
+
+  /// **Toplu düzenleme için Excel indirir.**
+  ///
+  /// Dosyayı sunucu üretiyor: açılır liste, kilitli sütun ve gizli sayfalar
+  /// panelde yapılamıyor, üstelik kapsam ile kategori listesi zaten orada.
+  /// [labels] panelin kendi çevirileridir — sunucuda ikinci bir çeviri tablosu
+  /// tutmamak için başlıklar buradan gidiyor.
+  Future<ProductExportFile> exportExcel(
+    ProductExportFilter filter, {
+    required Map<String, String> labels,
+    required String sheetName,
+  });
+
+  /// **Düzenlenmiş Excel'i yükler.**
+  ///
+  /// [dryRun] açıkken sunucu hiçbir şey yazmaz, yalnız ne olacağını raporlar.
+  /// Panel önce bunu çağırıp kullanıcıya gösteriyor, onay gelirse `false` ile
+  /// tekrar çağırıyor.
+  Future<ProductImportResult> importExcel(
+    Uint8List bytes,
+    String fileName, {
+    required bool dryRun,
+  });
 }

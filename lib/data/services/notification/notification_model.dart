@@ -41,14 +41,23 @@ class NotificationModel {
       senderId: map.containsKey('senderId') ? map['senderId'] ?? '' : '',
       recipientIds: map.containsKey('recipientIds') ? List<String>.from(map['recipientIds'] ?? []) : [],
       type: map.containsKey('type') ? map['type'] ?? '' : '',
-      createdAt: map.containsKey('createdAt') && map['createdAt'] != null ? (map['createdAt']).toDate() : DateTime.now(),
       // default to current time if null
-      seenAt: map.containsKey('seenAt') && map['seenAt'] != null ? (map['seenAt']).toDate() : null,
+      createdAt: _parseDate(map['createdAt']) ?? DateTime.now(),
+      seenAt: _parseDate(map['seenAt']),
       seenBy: map.containsKey('seenBy') ? Map<String, bool>.from(map['seenBy'] ?? {}) : {},
       route: map.containsKey('route') ? map['route'] ?? '' : '',
       routeId: map.containsKey('routeId') ? map['routeId'] ?? '' : '',
       isBroadcast: map.containsKey('isBroadcast') ? map['isBroadcast'] ?? false : false,
     );
+  }
+
+  /// API tarihleri ISO8601 String olarak döner. Eskiden Firestore Timestamp
+  /// için `.toDate()` çağrılıyordu; String'de bu metot yok ve liste parse
+  /// edilirken tüm istek "Something went wrong" ile düşüyordu.
+  static DateTime? _parseDate(dynamic value) {
+    if (value is DateTime) return value;
+    if (value is String) return DateTime.tryParse(value);
+    return null;
   }
 
   static NotificationModel empty() => NotificationModel(

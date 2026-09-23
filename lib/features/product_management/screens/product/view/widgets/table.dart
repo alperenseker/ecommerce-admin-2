@@ -14,6 +14,7 @@ import '../../../../../../utils/constants/text_strings.dart';
 import '../../../../../erp_management/controllers/app_scope_controller.dart';
 import '../../../../controllers/product/product_controller.dart';
 import '../../../../models/product_model.dart';
+import 'product_excel_dialog.dart';
 
 class ProductTable extends StatelessWidget {
   const ProductTable({super.key});
@@ -32,6 +33,13 @@ class ProductTable extends StatelessWidget {
           searchController: controller.searchTextController,
           onSearchChanged: (value) => controller.searchQuery(value),
           actions: [
+            // Toplu düzenleme: ürünü tek tek açmadan Excel üzerinden.
+            OutlinedButton.icon(
+              onPressed: () => showProductExcelDialog(context),
+              icon: const Icon(Iconsax.document_download, size: 18),
+              label: Text(TTexts.excelBulkEdit.tr),
+            ),
+            SizedBox(width: TSizes().sm),
             Obx(
               () => IconButton(
                 tooltip: 'Refresh',
@@ -154,6 +162,9 @@ class ProductTable extends StatelessWidget {
                               hideLoadMore: controller.displayedCount.value >=
                                   filteredItems.length,
                               loadMoreButtonOnPressed: controller.loadMore,
+                              // Ürün adı dışındaki kolonlar içerikleri kadar
+                              // sabit genişlikte; kalan tüm alanı ürün adı
+                              // kolonu alır.
                               columns: [
                                 DataColumn2(
                                   label: Text(TTexts.product.tr),
@@ -168,31 +179,33 @@ class ProductTable extends StatelessWidget {
                                 if (controller.showErpSourceColumn)
                                   DataColumn2(
                                     label: Text(TTexts.scopeCompany.tr),
-                                    size: ColumnSize.S,
+                                    fixedWidth: 120,
                                   ),
                                 DataColumn2(
                                   label: Text(TTexts.price.tr),
-                                  size: ColumnSize.S,
+                                  // Fiyat + indirim rozeti yan yana sığsın.
+                                  fixedWidth: 150,
                                 ),
                                 DataColumn2(
                                   label: Text(TTexts.stock.tr),
-                                  size: ColumnSize.S,
+                                  fixedWidth: 70,
                                 ),
+                                // Toggle 84px + hücre boşluğu.
                                 DataColumn2(
                                   label: Text(TTexts.featured.tr),
-                                  size: ColumnSize.S,
+                                  fixedWidth: 105,
                                 ),
                                 DataColumn2(
                                   label: Text(TTexts.newArrival.tr),
-                                  size: ColumnSize.S,
+                                  fixedWidth: 105,
                                 ),
                                 DataColumn2(
                                   label: Text(TTexts.active.tr),
-                                  size: ColumnSize.S,
+                                  fixedWidth: 105,
                                 ),
                                 DataColumn2(
                                   label: Text(TTexts.action.tr),
-                                  size: ColumnSize.S,
+                                  fixedWidth: 75,
                                 ),
                               ],
                               rows: displayItems.asMap().entries.map((entry) {
@@ -237,13 +250,20 @@ class ProductTable extends StatelessWidget {
     ProductModel item,
     BuildContext context,
   ) {
+    final canEdit = roleController.checkUserPermission(Permission.updateProducts);
+    void openProduct() => Get.toNamed(
+          TRoutes.editProduct,
+          arguments: item,
+          parameters: {'id': item.id},
+        );
+
+    // Satır seçimi yok: ürün adına tıklamak, sondaki ikonla aynı detay
+    // sayfasını açar.
     return DataRow(
-      selected: controller.selectedRows[index],
-      onSelectChanged: (value) =>
-          controller.selectedRows[index] = value ?? false,
       cells: [
         // Title, Description and Image
         DataCell(
+          onTap: canEdit ? openProduct : null,
           Row(
             children: [
               (item.thumbnail ?? '').isNotEmpty
@@ -381,12 +401,8 @@ class ProductTable extends StatelessWidget {
         // Actions
         DataCell(
           TTableActionButtons(
-            onEditPressed: () => Get.toNamed(
-              TRoutes.editProduct,
-              arguments: item,
-              parameters: {'id': item.id},
-            ),
-            edit: roleController.checkUserPermission(Permission.updateProducts),
+            onEditPressed: openProduct,
+            edit: canEdit,
             delete: false,
           ),
         ),

@@ -27,6 +27,8 @@ import 'package:cwt_ecommerce_admin_panel/data/repositories/reviews/api_reviews_
 import 'package:cwt_ecommerce_admin_panel/data/repositories/reviews/reviews_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/role_repositories/role_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/stats/order_stats_repository.dart';
+import 'package:cwt_ecommerce_admin_panel/data/repositories/user/api_customer_registration_repository.dart';
+import 'package:cwt_ecommerce_admin_panel/data/repositories/user/customer_registration_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/user/api_user_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/user/api_company_settings_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/user/api_credit_limit_repository.dart';
@@ -100,6 +102,9 @@ Future<void> main() async {
   Get.put<ReviewRepository>(ApiReviewsRepository());
   Get.put<OrderStatsRepository>(ApiOrderStatsRepository());
   Get.put<UserRepository>(ApiUserRepository());
+  // Panelden hızlı müşteri kaydı: sicil sorgusu (`company/{iin}`) + `auth/register`.
+  // Kayıt ekranının akışının aynısı, OTP adımı olmadan.
+  Get.put<CustomerRegistrationRepository>(ApiCustomerRegistrationRepository());
   Get.put<UserSettingsRepository>(ApiUserSettingsRepository());
   // Faz 28 — müşterinin ŞİRKET BAŞINA kredisi. user_settings'in kredi
   // alanları öldü; kredi üçlüsü artık bu uçlardan yönetiliyor.

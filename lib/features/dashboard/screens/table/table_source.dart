@@ -22,7 +22,7 @@ class OrderRows extends DataTableSource {
       cells: [
         DataCell(
           Text(
-            order.orderId,
+            order.displayNumber,
             style: Theme.of(Get.context!).textTheme.bodyLarge!.apply(color: TColors().primary),
           ),
         ),

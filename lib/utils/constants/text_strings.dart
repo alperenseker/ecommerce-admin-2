@@ -1102,4 +1102,134 @@ class TTexts {
   static const String accountStoredLocally = "accountStoredLocally";
   static const String accountAddBanner = "accountAddBanner";
   static const String accountAddBannerBack = "accountAddBannerBack";
+
+  // -- Kategori ürünleri: kategori seçip ürünlerini görme, hızlı ekleme/çıkarma
+  static const String sidebarCategoryProducts = "sidebarCategoryProducts";
+  static const String categoryProductsOpen = "categoryProductsOpen";
+  static const String categoryProductsSearchCategory = "categoryProductsSearchCategory";
+  static const String categoryProductsSearchProduct = "categoryProductsSearchProduct";
+  static const String categoryProductsSelectHint = "categoryProductsSelectHint";
+  static const String categoryProductsEmpty = "categoryProductsEmpty";
+  static const String categoryProductsPublishedOnly = "categoryProductsPublishedOnly";
+  static const String categoryProductsIncludeSub = "categoryProductsIncludeSub";
+  static const String categoryProductsAdd = "categoryProductsAdd";
+  static const String categoryProductsAddTitle = "categoryProductsAddTitle";
+  static const String categoryProductsAddSearch = "categoryProductsAddSearch";
+  static const String categoryProductsOnlyUncategorized = "categoryProductsOnlyUncategorized";
+  static const String categoryProductsAddConfirm = "categoryProductsAddConfirm";
+  static const String categoryProductsNoCandidates = "categoryProductsNoCandidates";
+  static const String categoryProductsTooMany = "categoryProductsTooMany";
+  static const String categoryProductsMoveNote = "categoryProductsMoveNote";
+  static const String categoryProductsUncategorized = "categoryProductsUncategorized";
+  static const String categoryProductsRemove = "categoryProductsRemove";
+  static const String categoryProductsAdded = "categoryProductsAdded";
+  static const String categoryProductsRemoved = "categoryProductsRemoved";
+  static const String categoryProductsFailed = "categoryProductsFailed";
+
+  // -- Panelden hizli musteri kaydi (sirket / bireysel)
+  static const String createCustomer = "createCustomer";
+  static const String addCustomerDetails = "addCustomerDetails";
+  static const String enterCustomerDetailsPrompt = "enterCustomerDetailsPrompt";
+  static const String accountType = "accountType";
+  static const String accountTypeCompany = "accountTypeCompany";
+  static const String accountTypeIndividual = "accountTypeIndividual";
+  static const String iinBin = "iinBin";
+  static const String iinBinHelper = "iinBinHelper";
+  static const String iinRequired = "iinRequired";
+  static const String iinInvalid = "iinInvalid";
+  static const String loginEmail = "loginEmail";
+  static const String loginEmailHelper = "loginEmailHelper";
+  static const String passwordHelper = "passwordHelper";
+  static const String passwordRequired = "passwordRequired";
+  static const String passwordMinLength = "passwordMinLength";
+  static const String customerCreated = "customerCreated";
+  static const String confirm = "confirm";
+  static const String companyName = "companyName";
+  static const String companyDirector = "companyDirector";
+  static const String companyConfirmTitle = "companyConfirmTitle";
+  static const String companyConfirmSubtitle = "companyConfirmSubtitle";
+  static const String ipCompanyTitle = "ipCompanyTitle";
+  static const String ipCompanySubtitle = "ipCompanySubtitle";
+  static const String ipCompanyNote = "ipCompanyNote";
+
+  // ── Excel ile toplu ürün düzenleme ──────────────────────────────────────
+  static const String excelBulkEdit = "excelBulkEdit";
+  static const String excelBulkEditSubtitle = "excelBulkEditSubtitle";
+  static const String excelDownloadTab = "excelDownloadTab";
+  static const String excelUploadTab = "excelUploadTab";
+
+  // Dışa aktarım süzgeçleri
+  static const String excelFilterCompany = "excelFilterCompany";
+  static const String excelFilterAllCompanies = "excelFilterAllCompanies";
+  static const String excelFilterVisibility = "excelFilterVisibility";
+  static const String excelFilterAll = "excelFilterAll";
+  static const String excelFilterOnSale = "excelFilterOnSale";
+  static const String excelFilterOnSaleYes = "excelFilterOnSaleYes";
+  static const String excelFilterOnSaleNo = "excelFilterOnSaleNo";
+  static const String excelFilterPrice = "excelFilterPrice";
+  static const String excelFilterHasPrice = "excelFilterHasPrice";
+  static const String excelFilterNoPrice = "excelFilterNoPrice";
+  static const String excelFilterCategory = "excelFilterCategory";
+  static const String excelFilterNoCategory = "excelFilterNoCategory";
+  static const String excelFilterMissing = "excelFilterMissing";
+  static const String excelFilterMissingDescription = "excelFilterMissingDescription";
+  static const String excelFilterMissingShortDescription = "excelFilterMissingShortDescription";
+  static const String excelFilterMissingImage = "excelFilterMissingImage";
+  static const String excelFilterMissingMeasures = "excelFilterMissingMeasures";
+  static const String excelPresetPublished = "excelPresetPublished";
+  static const String excelPresetNoDescription = "excelPresetNoDescription";
+  static const String excelDownload = "excelDownload";
+  static const String excelDownloading = "excelDownloading";
+  static const String excelDownloaded = "excelDownloaded";
+  static const String excelPartialFile = "excelPartialFile";
+  static const String excelNothingMatched = "excelNothingMatched";
+
+  // Yükleme ve önizleme
+  static const String excelPickFile = "excelPickFile";
+  static const String excelChecking = "excelChecking";
+  static const String excelApplying = "excelApplying";
+  static const String excelPreviewTitle = "excelPreviewTitle";
+  static const String excelNothingWritten = "excelNothingWritten";
+  static const String excelRowsTotal = "excelRowsTotal";
+  static const String excelRowsChanged = "excelRowsChanged";
+  static const String excelRowsUnchanged = "excelRowsUnchanged";
+  static const String excelRowsError = "excelRowsError";
+  static const String excelRowsWarning = "excelRowsWarning";
+  static const String excelFieldBreakdown = "excelFieldBreakdown";
+  static const String excelIssues = "excelIssues";
+  static const String excelSampleChanges = "excelSampleChanges";
+  static const String excelRow = "excelRow";
+  static const String excelField = "excelField";
+  static const String excelBefore = "excelBefore";
+  static const String excelAfter = "excelAfter";
+  static const String excelApply = "excelApply";
+  static const String excelApplied = "excelApplied";
+  static const String excelNoChanges = "excelNoChanges";
+  static const String excelBlockedByErrors = "excelBlockedByErrors";
+  static const String excelFileFrom = "excelFileFrom";
+  static const String excelEmpty = "excelEmpty";
+
+  // Dosyanın içindeki başlıklar ve açılır liste değerleri
+  static const String excelSheetName = "excelSheetName";
+  static const String excelColProductId = "excelColProductId";
+  static const String excelColCompany = "excelColCompany";
+  static const String excelColImages = "excelColImages";
+  static const String excelColOnSale = "excelColOnSale";
+  static const String excelColUpdatedAt = "excelColUpdatedAt";
+  static const String excelValueYes = "excelValueYes";
+  static const String excelValueNo = "excelValueNo";
+
+  // Alan adları (rapor tablosunda gösterilir)
+  static const String excelFieldCategory = "excelFieldCategory";
+  static const String excelFieldDescription = "excelFieldDescription";
+  static const String excelFieldShortDescription = "excelFieldShortDescription";
+  static const String excelFieldStatus = "excelFieldStatus";
+  static const String excelFieldIsActive = "excelFieldIsActive";
+  static const String excelFieldIsFeatured = "excelFieldIsFeatured";
+  static const String excelFieldIsNewArrival = "excelFieldIsNewArrival";
+  static const String excelFieldUnitsPerBox = "excelFieldUnitsPerBox";
+  static const String excelFieldWeight = "excelFieldWeight";
+  static const String excelFieldWeightNet = "excelFieldWeightNet";
+  static const String excelFieldWeightGross = "excelFieldWeightGross";
+  static const String excelFieldVolume = "excelFieldVolume";
 }

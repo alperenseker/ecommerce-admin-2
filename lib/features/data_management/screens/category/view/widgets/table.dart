@@ -483,7 +483,7 @@ void scheduleRebuild() {
               DataColumn2(label: Text(TTexts.scopeCompany.tr), fixedWidth: 120),
             DataColumn2(label: Text(TTexts.description.tr)),
             DataColumn2(label: Text(TTexts.status.tr)),
-            DataColumn2(label: Text(TTexts.action.tr), fixedWidth: 160),
+            DataColumn2(label: Text(TTexts.action.tr), fixedWidth: 210),
           ],
           rows: _buildExpandableRows(titleStyle),
         ),
@@ -665,6 +665,10 @@ void scheduleRebuild() {
               TRoutes.createCategory,
               parameters: {'parentId': item.id},
             ),
+            onProducts: () => Get.toNamed(
+              TRoutes.categoryProducts,
+              parameters: {'id': item.id},
+            ),
             onDelete: () => controller.confirmAndDeleteItem(item),
             onEdit: () => Get.toNamed(
               TRoutes.editCategory,
@@ -718,6 +722,7 @@ class _ActionCell extends StatelessWidget {
     required this.onDelete,
     required this.onEdit,
     required this.onAddChild,
+    required this.onProducts,
   });
 
   final CategoryModel item;
@@ -727,12 +732,18 @@ class _ActionCell extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onEdit;
   final VoidCallback onAddChild;
+  final VoidCallback onProducts;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        IconButton(
+          tooltip: TTexts.categoryProductsOpen.tr,
+          icon: const Icon(Iconsax.box, size: 18),
+          onPressed: onProducts,
+        ),
         if (canAddChild)
           IconButton(
             tooltip: TTexts.categoryAddChild.tr,

@@ -11,7 +11,7 @@ class ApiNotificationRepository
   ApiNotificationRepository()
       : super(
           fromJson: (json) => NotificationModel.fromJson(
-            json['id']?.toString() ?? '',
+            (json['id'] ?? json['Id'])?.toString() ?? '',
             {
               'title': json['title'] ?? json['Title'] ?? '',
               'body': json['body'] ?? json['Body'] ?? '',

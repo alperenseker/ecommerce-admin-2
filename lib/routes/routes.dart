@@ -14,6 +14,7 @@ class TRoutes {
   static const createSubCategory = '/sub-categories/create';
   static const editCategory = '/categories/edit';
   static const editSubCategory = '/sub-categories/edit';
+  static const categoryProducts = '/category-products';
 
   static const brands = '/brands';
   static const createBrand = '/brands/create';
@@ -96,6 +97,7 @@ class TRoutes {
     products,
     variantGroups,
     categories,
+    categoryProducts,
     brands,
     customers,
     orders,

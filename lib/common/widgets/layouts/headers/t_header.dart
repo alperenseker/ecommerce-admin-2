@@ -23,6 +23,7 @@ class THeader extends StatelessWidget implements PreferredSizeWidget {
           () => TAdminHeader(
         scaffoldKey: scaffoldKey,
         showNotificationIcon: false,
+        showSearch: false,
         loading: controller.loading.value,
         profileEmail: controller.user.value.email,
         profileName: controller.user.value.fullName,

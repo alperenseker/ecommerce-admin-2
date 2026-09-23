@@ -20,6 +20,25 @@ class TAppTheme {
     disabledColor: TColors().grey,
     brightness: Brightness.light,
     primaryColor: TColors().primary,
+    // colorScheme verilmeyince Material 3 varsayılan mor şemayı kullanıyor:
+    // dialoglar pembe/lila zeminli, TextButton ve Switch mor çıkıyordu.
+    // Şema marka renginden türetiliyor; yüzeyler düz beyaz, renk karışımı yok.
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: TColors().primary,
+      primary: TColors().primary,
+      surface: TColors().white,
+      surfaceTint: Colors.transparent,
+    ).copyWith(
+      surfaceContainerLowest: TColors().white,
+      surfaceContainerLow: TColors().white,
+      surfaceContainer: TColors().white,
+      surfaceContainerHigh: TColors().white,
+      surfaceContainerHighest: TColors().lightBackground,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: TColors().white,
+      surfaceTintColor: Colors.transparent,
+    ),
     textTheme: TTextTheme.lightTextTheme,
     chipTheme: TChipTheme.lightChipTheme,
     appBarTheme: TAppBarTheme.lightAppBarTheme,

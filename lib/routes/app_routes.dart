@@ -28,12 +28,15 @@ import '../features/data_management/screens/brand/view/brands.dart';
 import '../features/data_management/screens/category/create/create_category.dart';
 import '../features/data_management/screens/category/edit/edit_category.dart';
 import '../features/data_management/screens/category/edit_subcategory/edit_subcategory.dart';
+import '../features/data_management/screens/category/products/category_products.dart';
+import '../features/data_management/controllers/category/category_products_controller.dart';
 import '../features/data_management/screens/category/view/categories.dart';
 import '../features/data_management/screens/category/view_subcategories/sub_categories.dart';
 import '../features/data_management/screens/unit/create/create_unit.dart';
 import '../features/data_management/screens/unit/edit/edit_attribute.dart';
 import '../features/data_management/screens/unit/view/units.dart';
 import '../features/media/screens/media/media.dart';
+import '../features/personalization/screens/customers/create/create_customer.dart';
 import '../features/personalization/screens/customers/details/customer.dart';
 import '../features/personalization/screens/customers/view/customers.dart';
 import '../features/personalization/screens/profile/profile.dart';
@@ -132,6 +135,17 @@ class PriceCategoriesBinding extends Bindings {
   }
 }
 
+/// Kategoriler tablosundan farklı bir kategoriyle gelindiğinde `id`
+/// parametresi yeniden okunsun diye denetleyici tazeleniyor.
+/// See [PriceCategoriesBinding].
+class CategoryProductsBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.delete<CategoryProductsController>();
+    Get.put(CategoryProductsController());
+  }
+}
+
 class TAppRoute {
   static final List<GetPage> pages = [
     GetPage(name: TRoutes.login, page: () => const LoginScreen()),
@@ -167,6 +181,11 @@ class TAppRoute {
     GetPage(
         name: TRoutes.editSubCategory,
         page: () => const EditSubCategoryScreen(),
+        middlewares: [TRouteMiddleware()]),
+    GetPage(
+        name: TRoutes.categoryProducts,
+        page: () => const CategoryProductsScreen(),
+        binding: CategoryProductsBinding(),
         middlewares: [TRouteMiddleware()]),
 
     // Brands
@@ -305,6 +324,10 @@ class TAppRoute {
     GetPage(
         name: TRoutes.customers,
         page: () => const CustomersScreen(),
+        middlewares: [TRouteMiddleware()]),
+    GetPage(
+        name: TRoutes.createCustomer,
+        page: () => const CreateCustomerScreen(),
         middlewares: [TRouteMiddleware()]),
     GetPage(
         name: TRoutes.customerDetails,

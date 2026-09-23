@@ -32,10 +32,12 @@ class DashboardOrderTable extends StatelessWidget {
           sortColumnIndex: controller.sortColumnIndex.value,
           hideLoadMore: true,
           columns: [
+            // Kullanıcının gördüğü sipariş numarası (ORD-...); sunucu UUID'si
+            // (orderId) admin'e gösterilmez — detay sayfasıyla aynı alan.
             DataColumn2(
-              label: Text(TTexts.orderId.tr),
+              label: Text(TTexts.orderNumberLabel.tr),
               onSort: (columnIndex, ascending) =>
-                  controller.sortById(columnIndex, ascending),
+                  controller.sortByName(columnIndex, ascending),
             ),
             DataColumn2(label: Text(TTexts.date.tr)),
             DataColumn2(label: Text(TTexts.items.tr)),
@@ -52,7 +54,7 @@ class DashboardOrderTable extends StatelessWidget {
               cells: [
                 DataCell(
                   Text(
-                    order.orderId,
+                    order.displayNumber,
                     style: Theme.of(Get.context!)
                         .textTheme
                         .bodyLarge!

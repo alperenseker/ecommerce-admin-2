@@ -219,11 +219,15 @@ class ProductController extends TBaseTableController<ProductModel>
     filteredItems.refresh();
   }
 
+  /// Sitede yayında olan ürün: "Published" sekmesinin kuralı. `isDraft`
+  /// zaten `Status` alanından türetiliyor (`ProductModel.fromJson`).
+  /// Kategori yönetimi ekranı da aynı kuralı kullanıyor.
+  static bool isPublished(ProductModel product) =>
+      product.isDraft == false && product.status == "published";
+
   // Computed lists for published and draft products
-  List<ProductModel> get publishedProducts => filteredItems
-      .where((product) =>
-          product.isDraft == false && product.status == "published")
-      .toList();
+  List<ProductModel> get publishedProducts =>
+      filteredItems.where(isPublished).toList();
 
   List<ProductModel> get draftProducts => filteredItems
       .where((product) => product.isDraft == true && product.status == "draft")

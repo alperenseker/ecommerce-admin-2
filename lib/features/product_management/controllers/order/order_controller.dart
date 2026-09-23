@@ -81,8 +81,9 @@ class OrderController extends TBaseTableController<OrderModel> {
            item.userId.toLowerCase().contains(needle);
   }
 
+  /// "Sipariş no" kolonu: ekranda gösterilen numaraya göre sırala.
   void sortByName(int sortColumnIndex, bool ascending) {
-    sortByProperty(sortColumnIndex, ascending, (OrderModel order) => order.orderId.toLowerCase());
+    sortByProperty(sortColumnIndex, ascending, (OrderModel order) => order.displayNumber.toLowerCase());
   }
   
   void sortById(int sortColumnIndex, bool ascending) {

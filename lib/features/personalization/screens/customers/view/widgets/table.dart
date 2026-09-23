@@ -22,6 +22,27 @@ class CustomerTable extends StatelessWidget {
 
     return Column(
       children: [
+        /// "+ Müşteri oluştur" — panelden hızlı kayıt (şirket ya da bireysel).
+        ///
+        /// 🔴 `TTableHeader`'ın `actions`'ına konmadı: `showCreateButton: false`
+        /// olduğunda başlığın `spaceBetween` satırında tek çocuk kalıyor ve
+        /// araç çubuğunun tamamı SOLA yapışıyor — düğme orada "sağ üst"e
+        /// düşmüyor. Bu yüzden kendi sağa hizalı satırında.
+        ///
+        /// 🔴 Rol kapısı **yok**, satırdaki "Düzenle" ile aynı gerekçe: bu bir
+        /// yazma değil, forma **gitme**. Asıl yazma `auth/register` çağrısı ve
+        /// onu sunucu denetliyor (kapalı kayıt tipinde 403 + mesaj). Yetkiyi
+        /// burada ikinci kez uygulamak, sunucuda hakkı olan bir admine
+        /// ekranda özelliği tümden görünmez yapma riskini taşıyordu.
+        Align(
+          alignment: Alignment.centerRight,
+          child: ElevatedButton.icon(
+            onPressed: () => Get.toNamed(TRoutes.createCustomer),
+            icon: const Icon(Icons.add),
+            label: Text(TTexts.createCustomer.tr),
+          ),
+        ),
+
         /// Table Header
         TTableHeader(
           showCreateButton: false,

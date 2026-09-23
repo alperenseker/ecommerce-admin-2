@@ -481,19 +481,35 @@ class ProductModel {
   /// API (Faz 2) yalnız bu 10 alanı kabul ediyor; ad, kod, fiyat, stok, ölçü
   /// gibi alanların sahibi 1C ve gövdede görünürlerse istek 400 döner.
   /// [toJson] genel amaçlıdır (POST/oluşturma) — onu daraltma.
-  Map<String, dynamic> toUpdateJson() => {
-        'CategoryId': categoryId ?? '',
-        'MainImage': thumbnail ?? '',
-        // API virgülle ayrılmış listeyi tanıyor — biçim değiştirilmemeli
-        'Images': images?.join(',') ?? '',
-        'VideoUrl': videoUrl ?? '',
-        'IsActive': isActive ?? true,
-        'Status': status ?? '',
-        'IsFeatured': isFeatured ?? false,
-        'IsNewArrival': isNewArrival ?? true,
-        'Description': description ?? '',
-        'ShortDescription': shortDescription ?? '',
-      };
+  Map<String, dynamic> toUpdateJson() {
+    final data = <String, dynamic>{
+      'CategoryId': categoryId ?? '',
+      'MainImage': thumbnail ?? '',
+      // API virgülle ayrılmış listeyi tanıyor — biçim değiştirilmemeli
+      'Images': images?.join(',') ?? '',
+      'VideoUrl': videoUrl ?? '',
+      'IsActive': isActive ?? true,
+      'Status': status ?? '',
+      'IsFeatured': isFeatured ?? false,
+      'IsNewArrival': isNewArrival ?? true,
+      'Description': description ?? '',
+      'ShortDescription': shortDescription ?? '',
+    };
+
+    // Lojistik ölçüleri. Form bunları yazılabilir gösteriyordu ama gövdeye
+    // girmiyorlardı: kullanıcı yazıyor, kaydediyor, değer sessizce
+    // kayboluyordu. API de kabul etmiyordu; ikisi birlikte düzeltildi.
+    //
+    // **Yalnız dolu olanlar gönderilir.** Boş bırakılan alan "değiştirme"
+    // demektir: null gönderip var olan değeri silmeyiz. Bir ölçüyü kasten
+    // boşaltmak Excel'den `#BOŞ` ile yapılıyor.
+    if (unitsPerBox != null) data['UnitsPerBox'] = unitsPerBox;
+    if (weightNet != null) data['WeightNet'] = weightNet;
+    if (weightGross != null) data['WeightGross'] = weightGross;
+    if (volume != null) data['Volume'] = volume;
+
+    return data;
+  }
 
   // fromJson method to create a model instance from JSON
   factory ProductModel.fromJson(Map<String, dynamic> json) {

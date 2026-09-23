@@ -15,6 +15,8 @@ class TAdminSizes {
   /// Method to update already defined colors.
   static void override() {
     // Update the base colors with new values
-    base = base.init();
+    // Tablet görünümü kapalı: masaüstü sınırı tablet sınırına çekildi, böylece
+    // 768px ve üstü her genişlik masaüstü, altı mobil görünür.
+    base = base.init(desktopScreenSizeValue: base.tabletScreenSize);
   }
 }

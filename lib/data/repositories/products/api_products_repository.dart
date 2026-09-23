@@ -1,7 +1,12 @@
+import 'dart:convert';
+
 import 'package:cwt_ecommerce_admin_panel/data/abstract/api_base_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/products/products_repository.dart';
+// GetX'in Response/FormData sınıflarıyla çakışmasın diye önekli.
+import 'package:dio/dio.dart' as dio_pkg;
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../../features/product_management/models/product_import_result_model.dart';
 import '../../../features/product_management/models/product_model.dart';
 import 'package:t_utils/t_utils.dart';
 import '../../../utils/constants/text_strings.dart';
@@ -298,20 +303,26 @@ class ApiProductRepository extends TApiRepositoryController<ProductModel>
   @override
   Future<void> updateSingleField(String id, Map<String, dynamic> json) async {
     try {
-      final product = await fetchSingleItem(id);
+      // **Kısmi PUT.** API'nin ürün gövdesindeki her alan nullable: yalnız
+      // gönderilen alanlar yazılır. Bu yüzden tek bir anahtarı çevirmek için
+      // ürünü önce okuyup tam gövdeyle geri yazmaya gerek yok.
+      //
+      // Eskiden öyle yapılıyordu (fetch → toJson → fromJson → toUpdateJson) ve
+      // bu tur, değeri olmayan alanları sıfıra çeviriyordu: listede "öne çıkan"
+      // anahtarını çevirmek, ürünün boş olan ölçülerini 0 olarak yazardı.
+      // Doğrudan göndermek bu sınıf hataları tümden ortadan kaldırıyor.
+      //
+      // Çağıranlar yalnız API'nin tanıdığı anahtarları veriyor
+      // (IsActive / IsFeatured / IsNewArrival / CategoryId); tanımadığı bir
+      // anahtar gelirse API 400 ile açıkça reddeder, sessizce yutmaz.
+      final encodedId = Uri.encodeComponent(id);
 
-      // Geniş harita yalnız modeli yeniden kurmak için; PUT gövdesini
-      // updateItem → toUpdateJson() 10 alana indiriyor.
-      // Liste ekranındaki anahtarlar (IsActive / IsFeatured / IsNewArrival)
-      // bu 10 alanın içinde, yani aç/kapa çalışmaya devam ediyor.
-      final updatedMap = {
-        ...product.toJson(),
-        ...json, // this automatically overrides keys
-      };
+      final response = await dio.put('${getEndpoint()}/$encodedId', data: json);
 
-      final updatedProduct = ProductModel.fromJson(updatedMap);
-
-      await updateItem(updatedProduct);
+      if (response.statusCode != 200 && response.statusCode != 204) {
+        final data = response.data;
+        throw Exception(data['Message'] ?? 'Failed to update product');
+      }
     } catch (e) {
       throw handleException(e);
     }
@@ -440,5 +451,109 @@ class ApiProductRepository extends TApiRepositoryController<ProductModel>
     } catch (e) {
       throw TTexts.somethingWentWrong.tr;
     }
+  }
+
+  // ── Excel ile toplu düzenleme ───────────────────────────────────────────
+
+  @override
+  Future<ProductExportFile> exportExcel(
+    ProductExportFilter filter, {
+    required Map<String, String> labels,
+    required String sheetName,
+  }) async {
+    try {
+      final response = await dio.post<List<int>>(
+        '${getEndpoint()}/excel/export',
+        data: {
+          ...filter.toJson(),
+          'SheetName': sheetName,
+          'Labels': labels,
+        },
+        options: dio_pkg.Options(responseType: dio_pkg.ResponseType.bytes),
+      );
+
+      final bytes = response.data ?? const <int>[];
+      if (bytes.isEmpty) throw Exception('Boş dosya döndü');
+
+      int header(String name, int fallback) =>
+          int.tryParse(response.headers.value(name) ?? '') ?? fallback;
+
+      return ProductExportFile(
+        bytes: bytes,
+        fileName: _fileNameFrom(response.headers.value('content-disposition')),
+        totalCount: header('x-total-count', 0),
+        page: header('x-page', filter.page),
+        pageSize: header('x-page-size', filter.pageSize),
+      );
+    } on dio_pkg.DioException catch (e) {
+      throw _messageFromBytes(e) ?? handleException(e);
+    } catch (e) {
+      throw handleException(e);
+    }
+  }
+
+  @override
+  Future<ProductImportResult> importExcel(
+    Uint8List bytes,
+    String fileName, {
+    required bool dryRun,
+  }) async {
+    try {
+      final formData = dio_pkg.FormData.fromMap({
+        'file': dio_pkg.MultipartFile.fromBytes(bytes, filename: fileName),
+      });
+
+      final response = await dio.post(
+        '${getEndpoint()}/excel/import',
+        data: formData,
+        queryParameters: {'dryRun': dryRun},
+        options: dio_pkg.Options(contentType: 'multipart/form-data'),
+      );
+
+      final data = response.data;
+      if (data['Success'] != true) {
+        throw Exception(data['Message'] ?? 'İçe aktarım başarısız');
+      }
+
+      return ProductImportResult.fromJson(data['Data'] as Map<String, dynamic>);
+    } on dio_pkg.DioException catch (e) {
+      // Sunucunun açıkladığı hatayı kullanıcıya olduğu gibi göster: "bu sütun
+      // silinmiş", "başka şirketin dosyası" gibi mesajların genel bir
+      // "bir şeyler ters gitti"ye dönüşmesi kullanıcıyı çaresiz bırakır.
+      final message = e.response?.data is Map
+          ? (e.response!.data as Map)['Message']?.toString()
+          : null;
+      throw message ?? handleException(e);
+    } catch (e) {
+      throw handleException(e);
+    }
+  }
+
+  /// `attachment; filename="products-fores-20260917-1030.xlsx"` → dosya adı.
+  String _fileNameFrom(String? contentDisposition) {
+    const fallback = 'products.xlsx';
+    if (contentDisposition == null) return fallback;
+
+    final match =
+        RegExp(r'filename\*?=(?:UTF-8'')?"?([^";]+)"?').firstMatch(contentDisposition);
+    final name = match?.group(1)?.trim();
+
+    return (name == null || name.isEmpty) ? fallback : Uri.decodeFull(name);
+  }
+
+  /// Dışa aktarımda yanıt baytlarla istendiği için hata gövdesi de bayt gelir;
+  /// JSON mesajını okunur hâle getirir.
+  String? _messageFromBytes(dio_pkg.DioException e) {
+    final data = e.response?.data;
+    if (data is Map) return data['Message']?.toString();
+    if (data is List<int>) {
+      try {
+        final decoded = jsonDecode(utf8.decode(data));
+        if (decoded is Map) return decoded['Message']?.toString();
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
   }
 }
