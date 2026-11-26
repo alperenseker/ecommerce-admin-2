@@ -1,5 +1,6 @@
 import '../../../features/erp_management/models/erp_source_model.dart';
 import '../../../features/erp_management/models/sync_run_model.dart';
+import '../../../features/erp_management/models/warehouse_model.dart';
 
 /// Şirket (1C bağlantısı) kayıt defteri uçları — hepsi `admin,superAdmin`.
 abstract class ErpSourceRepository {
@@ -32,6 +33,21 @@ abstract class ErpSourceRepository {
   /// [priceCategoryId] **zorunlu** ve o şirketin aktif bir listesi olmalı.
   /// Bu uç varsayılanı **temizleyemez** (K33.4) — boş değer 400 döner.
   Future<void> setDefaultPriceCategory(String id, String priceCategoryId);
+
+  /// `PATCH /api/erp-sources/{id}/stock-warehouses` — FAZ 46 (K46.4).
+  ///
+  /// Site stoğunun hangi depolardan hesaplanacağı, **şirket başına**. Dar uç
+  /// (`guest-prices` / `default-price-category` deseni): `admin` kendi
+  /// şirketinde, `superAdmin` hepsinde; kapsam dışı 404.
+  ///
+  /// [warehouseGuids] **boş** = bütün depolar (ayar kapalı, bugünkü davranış).
+  /// [dryRun] açıkken hiçbir şey yazılmaz, yalnız önizleme döner. Etki bir
+  /// sonraki senkronda. Şirkette olmayan GUID → 400 (mesaja eklenir).
+  Future<StockWarehousesResult> setStockWarehouses(
+    String id,
+    List<String> warehouseGuids, {
+    required bool dryRun,
+  });
 
   /// `GET /api/sync-runs/latest` — her şirketin son koşusu.
   /// Uç yoksa (Faz 9 deploy edilmemişse) **null** döner, hata fırlatmaz.

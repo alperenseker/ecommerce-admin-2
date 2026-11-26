@@ -114,6 +114,11 @@ class TSidebar extends StatelessWidget {
                           roleController.hasPermission(role, Permission.viewProducts)
                               ? TMenuItem(route: TRoutes.variantGroups, icon: Iconsax.hierarchy, itemName: TTexts.sidebarVariantGroups.tr)
                               : SizedBox.shrink(),
+                          // FAZ 37 — addan satış birimi önerileri. Görmek
+                          // viewProducts; yazmak ekranda yetkiye bağlı (K33.2).
+                          roleController.hasPermission(role, Permission.viewProducts)
+                              ? TMenuItem(route: TRoutes.salesUnitSuggestions, icon: Iconsax.magic_star, itemName: TTexts.sidebarSalesUnitSuggestions.tr)
+                              : SizedBox.shrink(),
 /*                           roleController.hasPermission(role, Permission.viewRecommendedProduct)
                               ? TMenuItem(
                                   route: TRoutes.recommendedProducts,

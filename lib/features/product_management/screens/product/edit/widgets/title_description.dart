@@ -185,7 +185,10 @@ class ProductTitleAndDescription extends StatelessWidget {
             ),
             SizedBox(height: TSizes().spaceBtwInputFields),
 
-            // Short Description
+            // Short Description — zorunlu DEĞİL (kullanıcı kararı, 2026-10-28).
+            // 1C'den gelmiyor; Stark'ın ürünlerinin hepsinde boştu ve zorunluyken
+            // ana "Kaydet" hiçbir Stark ürününde çalışmıyordu. Boşsa site ürün
+            // sayfasında alanı gizliyor.
             TextFormField(
               controller: controller.shortDescription,
               maxLines: 3,
@@ -195,12 +198,6 @@ class ProductTitleAndDescription extends StatelessWidget {
                 alignLabelWithHint: true,
                 border: OutlineInputBorder(),
               ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Short description is required';
-                }
-                return null;
-              },
             ),
           ],
         ),

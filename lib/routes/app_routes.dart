@@ -6,6 +6,7 @@ import 'package:cwt_ecommerce_admin_panel/features/personalization/controllers/c
 import 'package:cwt_ecommerce_admin_panel/features/product_management/controllers/order/order_detail_controller.dart';
 import 'package:cwt_ecommerce_admin_panel/features/product_management/controllers/product/edit_product_controller.dart';
 import 'package:cwt_ecommerce_admin_panel/features/product_management/controllers/product/product_images_controller.dart';
+import 'package:cwt_ecommerce_admin_panel/features/product_management/controllers/product/sales_unit_suggestions_controller.dart';
 import 'package:cwt_ecommerce_admin_panel/features/product_management/controllers/variant_group/variant_group_detail_controller.dart';
 import 'package:cwt_ecommerce_admin_panel/features/role_management/screens/roles_and_permissions/view/role.dart';
 import 'package:get/get.dart';
@@ -38,6 +39,8 @@ import '../features/data_management/screens/unit/view/units.dart';
 import '../features/media/screens/media/media.dart';
 import '../features/personalization/screens/customers/create/create_customer.dart';
 import '../features/personalization/screens/customers/details/customer.dart';
+import '../features/personalization/screens/customers/product_rules/customer_product_rules.dart';
+import '../features/personalization/controllers/customer_product_rules_controller.dart';
 import '../features/personalization/screens/customers/view/customers.dart';
 import '../features/personalization/screens/profile/profile.dart';
 import '../features/personalization/screens/bank_details/create/create_bank_details.dart';
@@ -49,6 +52,7 @@ import '../features/product_management/screens/product/create/create_product.dar
 import '../features/product_management/screens/product/edit/edit_product.dart';
 import '../features/product_management/screens/product/view/products.dart';
 import '../features/product_management/screens/review/create/create_review.dart';
+import '../features/product_management/screens/sales_unit_suggestions/sales_unit_suggestions.dart';
 import '../features/product_management/screens/variant_group/detail/variant_group_detail.dart';
 import '../features/product_management/screens/variant_group/view/variant_groups.dart';
 import '../features/product_management/screens/review/view/reviews.dart';
@@ -93,6 +97,17 @@ class CustomerDetailsBinding extends Bindings {
   }
 }
 
+/// FAZ 43 — her açılışta taze [CustomerProductRulesController]: `id` ve
+/// `erpSource` parametreleri yeniden okunsun (başka müşterinin satırları
+/// kalmasın).
+class CustomerProductRulesBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.delete<CustomerProductRulesController>();
+    Get.put(CustomerProductRulesController());
+  }
+}
+
 /// Forces a fresh [EditProductController] on every navigation. See
 /// [OrderDetailsBinding] for the rationale.
 class EditProductBinding extends Bindings {
@@ -100,6 +115,16 @@ class EditProductBinding extends Bindings {
   void dependencies() {
     Get.delete<EditProductController>();
     Get.put(EditProductController());
+  }
+}
+
+/// FAZ 37 — öneriler her açılışta sunucudan taze gelsin (başka ekranda
+/// satış birimi girilmiş ürün artık önerilmemeli). See [OrderDetailsBinding].
+class SalesUnitSuggestionsBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.delete<SalesUnitSuggestionsController>();
+    Get.put(SalesUnitSuggestionsController());
   }
 }
 
@@ -246,6 +271,11 @@ class TAppRoute {
         page: () => const EditProductScreen(),
         middlewares: [TRouteMiddleware()],
         bindings: [ProductImageManagementBinding(), EditProductBinding()]),
+    GetPage(
+        name: TRoutes.salesUnitSuggestions,
+        page: () => const SalesUnitSuggestionsScreen(),
+        binding: SalesUnitSuggestionsBinding(),
+        middlewares: [TRouteMiddleware()]),
 
     // Variant Groups
     GetPage(
@@ -333,6 +363,11 @@ class TAppRoute {
         name: TRoutes.customerDetails,
         page: () => const CustomerDetailScreen(),
         binding: CustomerDetailsBinding(),
+        middlewares: [TRouteMiddleware()]),
+    GetPage(
+        name: TRoutes.customerProductRules,
+        page: () => const CustomerProductRulesScreen(),
+        binding: CustomerProductRulesBinding(),
         middlewares: [TRouteMiddleware()]),
 
     // Order

@@ -21,10 +21,12 @@ import '../../../data_management/models/brand_model.dart';
 import '../../../data_management/models/category_model.dart';
 import '../../../personalization/controllers/user_controller.dart';
 import '../../models/product_model.dart';
+import '../../models/sales_unit_model.dart';
 import 'product_attributes_controller.dart';
 import 'product_controller.dart';
 import 'product_images_controller.dart';
 import 'product_variations_controller.dart';
+import 'sales_unit_service.dart';
 
 class EditProductController extends GetxController {
   static EditProductController get instance => Get.find();
@@ -61,6 +63,21 @@ class EditProductController extends GetxController {
   TextEditingController weightNet = TextEditingController();
   TextEditingController weightGross = TextEditingController();
   TextEditingController volume = TextEditingController();
+
+  // ── FAZ 37: satış birimi ────────────────────────────────────────────────
+  // Ürün PUT'una GİRMEZ (API 400 verir): `PUT /api/products/sales-units`
+  // ile yazılır (SalesUnitService). Formun tek "Kaydet" düğmesi ikisini de
+  // yazar; satış birimi değişmediyse o uç hiç çağrılmaz.
+  final salesUnitFormKey = GlobalKey<FormState>();
+  final salesUnitName = TextEditingController();
+  final salesUnitSize = TextEditingController();
+  final minOrderQty = TextEditingController();
+  final orderStep = TextEditingController();
+  final unitsPerPallet = TextEditingController();
+
+  /// Önizleme ve "kaldır" düğmesi alanlar değiştikçe yeniden çizilsin.
+  late final Listenable salesUnitFields = Listenable.merge(
+      [salesUnitName, salesUnitSize, minOrderQty, orderStep, unitsPerPallet]);
 
   // This will store the list of tags
   RxList<String> tags = <String>[].obs;
@@ -176,6 +193,9 @@ class EditProductController extends GetxController {
     weightGross.text = product.weightGross?.toString() ?? '';
     volume.text = product.volume?.toString() ?? '';
 
+    // FAZ 37 — satış birimi
+    fillSalesUnitFields(product);
+
     // Product Brand
     selectedBrand.value = product.brand;
     brandTextField.text = product.brand?.name ?? '';
@@ -243,11 +263,19 @@ class EditProductController extends GetxController {
         return;
       }
 
-      // Validate stock and pricing form if ProductType = Single
-      if (productType.value == ProductType.simple &&
-          ((double.tryParse(price.text.trim()) ?? 0) <=
-              (double.tryParse(salePrice.text.trim()) ?? 0))) {
-        throw TTexts.salePriceCannotBeGreater.tr;
+      // FAZ 37 — "indirimli fiyat fiyattan büyük olamaz" kontrolü KALDIRILDI.
+      // Fiyat 1C'nin alanı (formda salt okunur, PUT gövdesine girmiyor),
+      // indirimli fiyatın formda alanı bile yok (0 başlıyor). Fiyatı 0 olan
+      // her ürün (Stark'ın çoğu: varsayılan listede fiyatı yok) "0 ≤ 0"
+      // yüzünden kaydedilemiyordu — satış birimi de girilemezdi.
+
+      // FAZ 37 — satış birimi alanları. Kilitliyse (K33.2) alanlar zaten
+      // kapalı ve hiçbir şey gönderilmez.
+      final writeSalesUnit = SalesUnitService.canWrite;
+      if (writeSalesUnit &&
+          !(salesUnitFormKey.currentState?.validate() ?? true)) {
+        TFullScreenLoader.stopLoading();
+        return;
       }
 
       // Check variation data if ProductType = Variable
@@ -338,6 +366,22 @@ class EditProductController extends GetxController {
       product.updatedAt = DateTime.now();
       product.updatedBy = UserController.instance.user.value.id;
 
+      // FAZ 37 — önce satış birimi: uç hep ya hiç ve doğrulaması sıkı;
+      // reddedilirse ürünün diğer alanları da yazılmadan durulur. Ürün
+      // PUT'u sonra başarısız olursa satış birimi yazılmış kalır ve tekrar
+      // "Kaydet"te bir daha gönderilmez (değişmemiş sayılır).
+      if (writeSalesUnit) {
+        final pending = pendingSalesUnit;
+        if (!pending.sameAs(product.salesUnitRow)) {
+          final written = await SalesUnitService.save([pending]);
+          if (written.isNotEmpty) product.applySalesUnit(written.first);
+          price.text = product.price.toString();
+          stock.text = product.stock.toString();
+          fillSalesUnitFields(product);
+          this.product.refresh();
+        }
+      }
+
       // Update Product List
       productController.updateItemFromLists(product);
       await Get.find<ProductRepository>().updateItem(product);
@@ -371,8 +415,153 @@ class EditProductController extends GetxController {
       TNotificationOverlay.error(
           context: Get.context!,
           title: TTexts.ohSnap.tr,
-          subTitle: e.toString());
+          subTitle: e is SalesUnitWriteException
+              ? SalesUnitService.describeError(e)
+              : e.toString());
     }
+  }
+
+  // ── FAZ 37: satış birimi ────────────────────────────────────────────────
+
+  /// Alanları ürünün kayıtlı satış birimiyle doldurur.
+  void fillSalesUnitFields(ProductModel product) {
+    final has = product.hasSalesUnit;
+    salesUnitName.text = has ? (product.salesUnitName ?? '') : '';
+    salesUnitSize.text =
+        has ? SalesUnitRules.editText(product.salesUnitSize!) : '';
+    minOrderQty.text = has ? (product.minOrderQty?.toString() ?? '') : '';
+    orderStep.text = has ? (product.orderStep?.toString() ?? '') : '';
+    unitsPerPallet.text = has ? (product.unitsPerPallet?.toString() ?? '') : '';
+    _savedSalesUnitTexts = _salesUnitTexts;
+  }
+
+  List<String> get _salesUnitTexts => [
+        salesUnitName,
+        salesUnitSize,
+        minOrderQty,
+        orderStep,
+        unitsPerPallet,
+      ].map((c) => c.text.trim()).toList();
+
+  /// Son yüklenen/kaydedilen hâlin metinleri ("kaydedilmemiş değişiklik var mı").
+  List<String> _savedSalesUnitTexts = const ['', '', '', '', ''];
+
+  /// Alanlar kayıtlı hâlden farklı mı (bölümün kaydet düğmesi buna bakar).
+  bool get salesUnitDirty {
+    final now = _salesUnitTexts;
+    for (var i = 0; i < now.length; i++) {
+      if (now[i] != _savedSalesUnitTexts[i]) return true;
+    }
+    return false;
+  }
+
+  final isSavingSalesUnit = false.obs;
+
+  /// Bölümün **kendi** kaydı: yalnız satış birimini yazar, ürün PUT'unu
+  /// çağırmaz — formun başka bir alanındaki doğrulama hatası (ör. boş
+  /// açıklama) ambalaj girişini engellemez. Düğme ilk olarak kısa açıklama
+  /// zorunluyken kondu (Stark'ın 1.270 ürününün hepsinde boştu); o zorunluluk
+  /// 2026-10-28'de kaldırıldı. Ana "Kaydet" de değişmiş satış birimini yazar.
+  Future<void> saveSalesUnitOnly() async {
+    if (!SalesUnitService.canWrite || isSavingSalesUnit.value) return;
+    if (!(salesUnitFormKey.currentState?.validate() ?? false)) return;
+
+    final current = product.value;
+    final pending = pendingSalesUnit;
+    final context = Get.context;
+
+    if (pending.sameAs(current.salesUnitRow)) {
+      fillSalesUnitFields(current);
+      if (context != null) {
+        TNotificationOverlay.info(
+            context: context, title: TTexts.salesUnitNoChanges.tr);
+      }
+      return;
+    }
+
+    try {
+      isSavingSalesUnit.value = true;
+
+      final written = await SalesUnitService.save([pending]);
+      if (written.isNotEmpty) current.applySalesUnit(written.first);
+      price.text = current.price.toString();
+      stock.text = current.stock.toString();
+      fillSalesUnitFields(current);
+      product.refresh();
+      productController.updateItemFromLists(current);
+
+      final overlay = Get.context;
+      if (overlay != null && overlay.mounted) {
+        TNotificationOverlay.success(
+            context: overlay, title: TTexts.salesUnitSavedOne.tr);
+      }
+    } catch (e) {
+      final overlay = Get.context;
+      if (overlay != null && overlay.mounted) {
+        TNotificationOverlay.error(
+          context: overlay,
+          title: TTexts.ohSnap.tr,
+          subTitle: e is SalesUnitWriteException
+              ? SalesUnitService.describeError(e)
+              : e.toString(),
+        );
+      }
+    } finally {
+      isSavingSalesUnit.value = false;
+    }
+  }
+
+  /// "Satış birimini kaldır": beş alan boşalır; **Kaydet** ile yazılır
+  /// (`salesUnitSize: null` → ürün bugünkü hâline döner).
+  void clearSalesUnitFields() {
+    for (final c in [salesUnitName, salesUnitSize, minOrderQty, orderStep, unitsPerPallet]) {
+      c.clear();
+    }
+  }
+
+  /// Alanlardaki satış birimi, gönderilecek satır olarak. Doğrulamadan
+  /// sonra çağrılır; miktar boşsa satır "kaldır" satırıdır.
+  SalesUnitRow get pendingSalesUnit {
+    final id = product.value.id;
+    final size = SalesUnitRules.parseSize(salesUnitSize.text);
+    if (size == null || size.isNaN) return SalesUnitRow.clear(id);
+
+    int? count(TextEditingController c) {
+      final value = SalesUnitRules.parseCount(c.text);
+      return (value == null || value < 1) ? null : value;
+    }
+
+    return SalesUnitRow(
+      productId: id,
+      salesUnitName: salesUnitName.text.trim(),
+      salesUnitSize: size,
+      minOrderQty: count(minOrderQty),
+      orderStep: count(orderStep),
+      unitsPerPallet: count(unitsPerPallet),
+    );
+  }
+
+  /// Ad: miktar girildiyse zorunlu.
+  String? validateSalesUnitName(String? value) {
+    final name = (value ?? '').trim();
+    if (name.isEmpty) {
+      return salesUnitSize.text.trim().isNotEmpty
+          ? TTexts.salesUnitNameRequired.tr
+          : null;
+    }
+    return SalesUnitService.nameError(name);
+  }
+
+  /// Miktar: diğer alanlardan biri doluysa zorunlu — sunucu miktarsız satırı
+  /// "kaldır" sayar ve diğer alanları sessizce atardı.
+  String? validateSalesUnitSize(String? value) {
+    final text = value ?? '';
+    if (text.trim().isEmpty) {
+      final others = [salesUnitName, minOrderQty, orderStep, unitsPerPallet]
+          .any((c) => c.text.trim().isNotEmpty);
+      return others ? TTexts.salesUnitSizeRequired.tr : null;
+    }
+    return SalesUnitService.sizeError(text);
   }
 
   Future<void> updateBrandAndCategoryCounts(
@@ -427,6 +616,7 @@ class EditProductController extends GetxController {
     weightNet.clear();
     weightGross.clear();
     volume.clear();
+    clearSalesUnitFields();
 
     price.clear();
     salePrice.clear();

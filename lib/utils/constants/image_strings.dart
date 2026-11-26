@@ -5,9 +5,13 @@
 class TImages {
 
   // -- App Logos
+  // Sieger markası (K2.14, K2.20; kaynak `ecommerce-2/marka/`): kare yerlerde
+  // (kenar çubuğu) ev işareti, geniş yerlerde (giriş ekranı) iki logo yan yana.
+  // Eski Fores/şablon logoları `assets/logos/` altında duruyor ama gösterilmiyor.
   static const String cwtLogo = "assets/logos/cwt-logo.png";
-  static const String darkAppLogo = "assets/logos/t-store-splash-logo-black.png";
-  static const String lightAppLogo = "assets/logos/t-store-splash-logo-white.png";
+  static const String darkAppLogo = "assets/logos/sieger-ev-ikon.png";
+  static const String lightAppLogo = "assets/logos/sieger-ev-ikon.png";
+  static const String siegerLogos = "assets/logos/sieger-logolar.png";
 
   // -- Default Images
   static const String aspectRation16_9 = "assets/images/content/16-9-ratio-image.png";

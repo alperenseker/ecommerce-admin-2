@@ -7,10 +7,7 @@ import '../../../../../../routes/routes.dart';
 
 import '../../../../../../utils/constants/text_strings.dart';
 import '../../../../controllers/customer_detail_controller.dart';
-import '../widgets/customer_info.dart';
-import '../widgets/customer_orders.dart';
-import '../widgets/customer_company_settings.dart';
-import '../widgets/shipping_address.dart';
+import '../widgets/customer_details_body.dart';
 
 class DesktopScreen extends StatelessWidget {
   const DesktopScreen({super.key});
@@ -45,34 +42,8 @@ class DesktopScreen extends StatelessWidget {
               ),
               SizedBox(height: TSizes().spaceBtwSections),
 
-              // Body
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Right Side Customer Information
-                  Expanded(
-                    child: Column(
-                      children: [
-                        // Customer Info
-                        CustomerInfo(),
-                        SizedBox(height: TSizes().spaceBtwSections),
-
-                        // Shipping Address
-                        ShippingAddress(),
-                        SizedBox(height: TSizes().spaceBtwSections),
-
-                        // Şirket başına ayarlanabilen HER ŞEY tek kartta:
-                        // fiyat listesi, kredi, stoksuz sipariş, minimum tutar.
-                        CustomerCompanySettings(),
-                      ],
-                    ),
-                  ),
-                  SizedBox(width: TSizes().spaceBtwSections),
-
-                  // Left Side Customer Orders
-                  Expanded(flex: 2, child: CustomerOrders()),
-                ],
-              )
+              // Body — iki sütun ya da (dar alanda) alt alta: CustomerDetailsBody
+              const CustomerDetailsBody(),
             ],
           ),
         ),

@@ -36,12 +36,23 @@ class VariantProductTile extends StatelessWidget {
                   image: TImages.defaultImage,
                   imageType: ImageType.asset),
           title: Text(product.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: (product.sku ?? '').isNotEmpty ? Text(product.sku!) : null,
+          // FAZ 37 — satış birimi adı SKU'nun yanında: ambalajlar ayırt edilsin.
+          subtitle: _subtitle(),
           trailing: selected
               ? Icon(CupertinoIcons.checkmark_circle_fill, color: TColors().primary)
               : const Icon(CupertinoIcons.circle),
         ),
       ),
     );
+  }
+
+  Widget? _subtitle() {
+    final parts = [
+      if ((product.sku ?? '').isNotEmpty) product.sku!,
+      if ((product.salesUnitName ?? '').isNotEmpty) product.salesUnitName!,
+    ];
+    return parts.isEmpty
+        ? null
+        : Text(parts.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis);
   }
 }

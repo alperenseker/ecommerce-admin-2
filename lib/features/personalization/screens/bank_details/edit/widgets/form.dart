@@ -92,7 +92,7 @@ class EditBankDetailsForm extends StatelessWidget {
                         labelText: 'Beneficiary Name',
                         prefixIcon: Icon(Iconsax.building),
                         suffixIcon: Tooltip(
-                          message: 'Legal name of the payment receiver, e.g. "TOO FORES".',
+                          message: 'Legal name of the payment receiver, e.g. "TOO Sieger Kunststoff".',
                           child: Icon(Iconsax.info_circle),
                         ),
                       ),

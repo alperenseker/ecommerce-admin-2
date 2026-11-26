@@ -9,6 +9,7 @@ import '../../../../../../utils/constants/text_strings.dart';
 import '../widgets/bottom_navigation_widget.dart';
 import '../widgets/categories_widget.dart';
 import '../widgets/erp_source_widget.dart';
+import '../widgets/sales_unit_widget.dart';
 import '../widgets/stock_pricing_widget.dart';
 import '../widgets/title_description.dart';
 import '../widgets/variations_widget.dart';
@@ -77,6 +78,10 @@ class DesktopScreen extends StatelessWidget {
                             ],
                           ),
                         ),
+                        SizedBox(height: TSizes().spaceBtwSections),
+
+                        // FAZ 37 — satış birimi (ambalaj) ve sipariş kuralları
+                        const ProductSalesUnitSection(),
                         SizedBox(height: TSizes().spaceBtwSections),
 
                         // Variations

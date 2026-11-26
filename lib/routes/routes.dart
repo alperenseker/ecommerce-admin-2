@@ -37,6 +37,9 @@ class TRoutes {
   static const createProduct = '/products/create';
   static const editProduct = '/products/edit';
 
+  /// FAZ 37 — addan satış birimi önerileri (öneri + admin onayı, K35.1).
+  static const salesUnitSuggestions = '/products/sales-unit-suggestions';
+
   static const variantGroups = '/variant-groups';
   static const variantGroupDetails = '/variant-groups/details';
 
@@ -51,6 +54,10 @@ class TRoutes {
   static const customers = '/customers';
   static const createCustomer = '/customers/create';
   static const customerDetails = '/customers/details';
+
+  /// FAZ 43 — müşterinin "özel ürünleri" (müşteri × ürün kuralları), şirket
+  /// başına. Parametreler: `id` (müşteri), `erpSource` (şirket kodu).
+  static const customerProductRules = '/customers/product-rules';
 
   static const admin = '/admin';
   static const adminCreate = '/admin/create';
@@ -95,6 +102,7 @@ class TRoutes {
     dashboard,
     media,
     products,
+    salesUnitSuggestions,
     variantGroups,
     categories,
     categoryProducts,

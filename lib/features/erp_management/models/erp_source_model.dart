@@ -17,13 +17,15 @@ class ErpSourceModel {
   /// API bu alanı null iken yanıta hiç koymuyor (JSON `WhenWritingNull`).
   final String? defaultPriceCategoryId;
 
-  /// Müşteriye bu şirkette kategori atanmamışsa ürünleri gizle.
-  final bool hideWhenNoCategory;
-
   /// Faz 28 — misafire (giriş yapmamış ziyaretçi) bu şirketin fiyatları
   /// gizlensin mi. **null = şirket karar vermedi** → genel ayardaki
   /// `hidePricesForGuests` yedeğine düşülür.
   final bool? hidePricesForGuests;
+
+  /// FAZ 46 (K46.4) — site stoğunun hesaplandığı 1C depolarının GUID'leri.
+  /// **null = bütün depolar** (bugünkü davranış). API bu alanı null iken
+  /// yazmıyor; eski API'de de alan yok — ikisi de null okunur.
+  final List<String>? stockWarehouses;
 
   final bool syncEnabled;
   final int syncHour;
@@ -42,8 +44,8 @@ class ErpSourceModel {
     this.passwordRef,
     this.timeoutSeconds = 0,
     this.defaultPriceCategoryId,
-    this.hideWhenNoCategory = true,
     this.hidePricesForGuests,
+    this.stockWarehouses,
     this.syncEnabled = false,
     this.syncHour = 3,
     this.isDefault = false,
@@ -71,8 +73,8 @@ class ErpSourceModel {
       passwordRef: json['passwordRef'] ?? json['PasswordRef'],
       timeoutSeconds: _parseInt(json['timeoutSeconds'] ?? json['TimeoutSeconds']) ?? 0,
       defaultPriceCategoryId: _emptyToNull(json['defaultPriceCategoryId'] ?? json['DefaultPriceCategoryId']),
-      hideWhenNoCategory: json['hideWhenNoCategory'] ?? json['HideWhenNoCategory'] ?? true,
       hidePricesForGuests: json['hidePricesForGuests'] ?? json['HidePricesForGuests'],
+      stockWarehouses: _parseStringList(json['stockWarehouses'] ?? json['StockWarehouses']),
       syncEnabled: json['syncEnabled'] ?? json['SyncEnabled'] ?? false,
       syncHour: _parseInt(json['syncHour'] ?? json['SyncHour']) ?? 3,
       isDefault: json['isDefault'] ?? json['IsDefault'] ?? false,
@@ -81,6 +83,14 @@ class ErpSourceModel {
       createdAt: _parseDate(json['createdAt'] ?? json['CreatedAt']),
       updatedAt: _parseDate(json['updatedAt'] ?? json['UpdatedAt']),
     );
+  }
+
+  /// Site stoğu bu şirkette seçili depolardan mı hesaplanıyor (K46.4).
+  bool get hasStockWarehouses => stockWarehouses?.isNotEmpty == true;
+
+  static List<String>? _parseStringList(dynamic value) {
+    if (value is! List) return null;
+    return value.map((item) => item.toString()).toList();
   }
 
   static String? _emptyToNull(dynamic value) {
@@ -114,7 +124,6 @@ class ErpSourceModel {
 class ErpSourceUpdateDto {
   final String? displayName;
   final String? defaultPriceCategoryId;
-  final bool? hideWhenNoCategory;
   final bool? syncEnabled;
   final int? syncHour;
   final bool? isActive;
@@ -122,7 +131,6 @@ class ErpSourceUpdateDto {
   ErpSourceUpdateDto({
     this.displayName,
     this.defaultPriceCategoryId,
-    this.hideWhenNoCategory,
     this.syncEnabled,
     this.syncHour,
     this.isActive,
@@ -132,7 +140,6 @@ class ErpSourceUpdateDto {
     final data = <String, dynamic>{};
     if (displayName != null) data['displayName'] = displayName;
     if (defaultPriceCategoryId != null) data['defaultPriceCategoryId'] = defaultPriceCategoryId;
-    if (hideWhenNoCategory != null) data['hideWhenNoCategory'] = hideWhenNoCategory;
     if (syncEnabled != null) data['syncEnabled'] = syncEnabled;
     if (syncHour != null) data['syncHour'] = syncHour;
     if (isActive != null) data['isActive'] = isActive;

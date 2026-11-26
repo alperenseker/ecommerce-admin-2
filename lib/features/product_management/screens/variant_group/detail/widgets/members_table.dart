@@ -36,6 +36,8 @@ class VariantGroupMembersTable extends StatelessWidget {
             DataColumn2(label: Text(TTexts.sku.tr), size: ColumnSize.S),
             DataColumn2(label: Text(TTexts.variantDesign.tr), size: ColumnSize.S),
             DataColumn2(label: Text(TTexts.variantColor.tr), size: ColumnSize.S),
+            // FAZ 37 — ambalaj seçeneğinin sitedeki etiketi (K35.6)
+            DataColumn2(label: Text(TTexts.salesUnitSection.tr), size: ColumnSize.M),
             DataColumn2(label: Text(TTexts.stock.tr), size: ColumnSize.S),
             DataColumn2(label: Text(TTexts.status.tr), size: ColumnSize.S),
             DataColumn2(label: Text(TTexts.action.tr), size: ColumnSize.M),
@@ -101,6 +103,10 @@ class VariantGroupMembersTable extends StatelessWidget {
         DataCell(Text(member.sku ?? '-', style: Theme.of(context).textTheme.bodyLarge)),
         DataCell(Text(member.design ?? '-', style: Theme.of(context).textTheme.bodyLarge)),
         DataCell(Text(member.color ?? '-', style: Theme.of(context).textTheme.bodyLarge)),
+        DataCell(Text(member.salesUnitName ?? '-',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyLarge)),
         DataCell(Text('${member.stockAmount}', style: Theme.of(context).textTheme.bodyLarge)),
 
         // Status badges (parent / manual)

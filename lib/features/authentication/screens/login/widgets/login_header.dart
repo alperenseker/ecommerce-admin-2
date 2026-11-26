@@ -18,7 +18,9 @@ class TLoginHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Image(width: 100, height: 100, image: AssetImage(TImages.darkAppLogo)),
+          // Sieger (K2.14): iki logo yan yana. Yalnız yükseklik veriliyor; genişlik
+          // oranla gelir (~250 px), dar ekranda Image kendini sütuna sığdırır.
+          const Image(height: 80, image: AssetImage(TImages.siegerLogos)),
           SizedBox(height: TSizes().spaceBtwSections),
           Text(TTexts.loginTitle.tr, style: Theme.of(context).textTheme.headlineMedium),
           SizedBox(height: TSizes().sm),

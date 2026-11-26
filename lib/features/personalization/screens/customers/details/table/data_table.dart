@@ -23,14 +23,20 @@ class CustomerOrderTable extends StatelessWidget {
         Visibility(visible: false, child: Text(controller.selectedRows.length.toString()));
 
         // Table
+        // Bu genişliğin altında sütunlar sıkışmaz, tablo yana kayar.
         return TPaginatedDataTable(
-          minWidth: 550,
+          minWidth: 650,
           tableHeight: 640,
           dataRowHeight: kMinInteractiveDimension,
           sortAscending: controller.sortAscending.value,
           sortColumnIndex: controller.sortColumnIndex.value,
           columns: [
-            DataColumn2(label: Text(TTexts.orderId.tr), onSort: (columnIndex, ascending) => controller.sortById(columnIndex, ascending)),
+            // Ana sipariş listesindeki gibi okunur sipariş numarası (yoksa ID).
+            DataColumn2(
+              label: Text(TTexts.orderNumberLabel.tr),
+              size: ColumnSize.L,
+              onSort: (columnIndex, ascending) => controller.sortById(columnIndex, ascending),
+            ),
             // Şirket kolonu: liste zaten kapsamla geliyor (Faz 18), bu yalnız
             // birden çok şirket görenin hangi siparişin kimden olduğunu
             // ayırt etmesi için.
@@ -39,7 +45,7 @@ class CustomerOrderTable extends StatelessWidget {
             DataColumn2(label: Text(TTexts.date.tr)),
             DataColumn2(label: Text(TTexts.items.tr)),
             DataColumn2(label: Text(TTexts.status.tr), fixedWidth: TDeviceUtils.isMobileScreen(context) ? 100 : null),
-            DataColumn2(label: Text(TTexts.amount.tr), numeric: true),
+            DataColumn2(label: Text(TTexts.amount.tr), numeric: true, size: ColumnSize.M),
           ],
           source: CustomerOrdersRows(),
         );

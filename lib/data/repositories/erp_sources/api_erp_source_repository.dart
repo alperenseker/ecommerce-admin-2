@@ -3,6 +3,8 @@ import 'package:get/get.dart';
 
 import '../../../features/erp_management/models/erp_source_model.dart';
 import '../../../features/erp_management/models/sync_run_model.dart';
+import '../../../features/erp_management/models/warehouse_model.dart';
+import '../../../utils/constants/text_strings.dart';
 import '../../abstract/api_base_repository.dart';
 import 'erp_source_repository.dart';
 
@@ -79,6 +81,41 @@ class ApiErpSourceRepository extends TApiRepositoryController<ErpSourceModel>
       }
     } catch (e) {
       throw _describe(e);
+    }
+  }
+
+  @override
+  Future<StockWarehousesResult> setStockWarehouses(
+    String id,
+    List<String> warehouseGuids, {
+    required bool dryRun,
+  }) async {
+    try {
+      final response = await dio.patch(
+        '${getEndpoint()}/$id/stock-warehouses',
+        data: {'warehouseGuids': warehouseGuids, 'dryRun': dryRun},
+      );
+
+      if (!_succeeded(response.data)) {
+        throw _message(response.data) ?? TTexts.somethingWentWrong.tr;
+      }
+
+      final data = response.data['data'] ?? response.data['Data'];
+      return StockWarehousesResult.fromJson(
+        data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{},
+        message: _message(response.data) ?? '',
+      );
+    } on DioException catch (e) {
+      // 400: şirkette olmayan depo — sunucu hangileri olduğunu `unknown`
+      // dizisinde veriyor; mesaja eklenir ki admin neyin reddedildiğini görsün.
+      final body = e.response?.data;
+      final unknown = body is Map && body['unknown'] is List
+          ? (body['unknown'] as List).map((g) => g.toString()).join(', ')
+          : '';
+      final message = describeApiError(e);
+      throw unknown.isEmpty ? message : '$message ($unknown)';
+    } catch (e) {
+      throw describeApiError(e);
     }
   }
 

@@ -10,6 +10,8 @@ import 'package:cwt_ecommerce_admin_panel/data/repositories/erp_sources/api_erp_
 import 'package:cwt_ecommerce_admin_panel/data/repositories/erp_sources/erp_source_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/price_categories/api_price_category_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/price_categories/price_category_repository.dart';
+import 'package:cwt_ecommerce_admin_panel/data/repositories/warehouses/api_warehouse_repository.dart';
+import 'package:cwt_ecommerce_admin_panel/data/repositories/warehouses/warehouse_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/setting/api_settings_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/setting/setting_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/notification/notifications_repository.dart';
@@ -32,6 +34,8 @@ import 'package:cwt_ecommerce_admin_panel/data/repositories/user/customer_regist
 import 'package:cwt_ecommerce_admin_panel/data/repositories/user/api_user_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/user/api_company_settings_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/user/api_credit_limit_repository.dart';
+import 'package:cwt_ecommerce_admin_panel/data/repositories/user/api_customer_product_rules_repository.dart';
+import 'package:cwt_ecommerce_admin_panel/data/repositories/user/customer_product_rules_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/user/api_user_settings_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/user/user_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/user/company_settings_repository.dart';
@@ -112,6 +116,9 @@ Future<void> main() async {
   // Müşterinin ŞİRKET BAŞINA ayarları: stoksuz sipariş, özel indirim, minimum
   // sipariş tutarı. user_settings'in bu üç kolonu da öldü; sahibi bu uçlar.
   Get.put<CompanySettingsRepository>(ApiCompanySettingsRepository());
+  // FAZ 43 — müşteri × ürün kuralları, kural Excel'i ve fiyat listesi önerisi
+  // (Faz 42 uçları). Katalog modu yukarıdaki şirket ayarları ucunda.
+  Get.put<CustomerProductRulesRepository>(ApiCustomerProductRulesRepository());
   Get.put<AddressRepository>(ApiAddressRepository());
   // Faz 23 — yönetici ↔ şirket ataması ekranı (uçlar superAdmin'e kilitli).
   Get.put<AdminUserRepository>(ApiAdminUserRepository());
@@ -122,6 +129,9 @@ Future<void> main() async {
   Get.put<ErpSourceRepository>(ApiErpSourceRepository());
   Get.put<PriceCategoryRepository>(ApiPriceCategoryRepository());
   Get.put<SettingsRepository>(ApiSettingsRepository());
+  // FAZ 46 — 1C depoları: ürün listesinin depo süzgeci, Excel'in depo
+  // süzgeci ve şirket kartındaki "site stoğu depoları" ayarı.
+  Get.put<WarehouseRepository>(ApiWarehouseRepository());
 
   // Main App Starts here...
   runApp(const App());

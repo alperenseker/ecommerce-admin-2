@@ -29,6 +29,11 @@ class UserCompanySetting {
   /// (kargo/indirim hariç). `null` = minimum yok.
   final double? minimumOrderAmount;
 
+  /// FAZ 42/43 (K35.8) — katalog modu: `full` (satır yoksa da) ya da
+  /// `selected_only` (müşteri bu şirkette yalnız "her zaman göster" işaretli
+  /// ürünleri görür). Değerler `CatalogMode`'da.
+  final String catalogMode;
+
   final String? updatedBy;
   final DateTime? updatedAt;
 
@@ -40,9 +45,12 @@ class UserCompanySetting {
     this.canOrderWithoutStock = false,
     this.customDiscountRate = 0,
     this.minimumOrderAmount,
+    this.catalogMode = 'full',
     this.updatedBy,
     this.updatedAt,
   });
+
+  bool get isSelectedOnly => catalogMode == 'selected_only';
 
   String get displayName => erpSourceName.isNotEmpty ? erpSourceName : erpSourceCode;
 
@@ -81,6 +89,10 @@ class UserCompanySetting {
       customDiscountRate: toDouble(json['CustomDiscountRate'] ?? json['customDiscountRate']),
       minimumOrderAmount:
           toDoubleOrNull(json['MinimumOrderAmount'] ?? json['minimumOrderAmount']),
+      // FAZ 42 öncesi API alanı hiç göndermez → `full` (bugünkü davranış).
+      catalogMode: (text('CatalogMode', 'catalogMode') ?? 'full') == 'selected_only'
+          ? 'selected_only'
+          : 'full',
       updatedBy: text('UpdatedBy', 'updatedBy'),
       updatedAt: DateTime.tryParse((json['UpdatedAt'] ?? json['updatedAt'] ?? '').toString()),
     );
@@ -104,12 +116,18 @@ class UserCompanySettingItem {
   /// ifadesi budur, ayrı bir kapalı bayrağı yok.
   final double? minimumOrderAmount;
 
+  /// FAZ 43 — `full` | `selected_only`. **null = gövdeye hiç girmez** ve
+  /// sunucu mevcut modu korur; yalnız mod değiştiğinde dolu gönderilir.
+  /// (`remove: true` satırı sildiği için modu da `full`'e döndürür.)
+  final String? catalogMode;
+
   UserCompanySettingItem({
     required this.erpSourceId,
     this.remove = false,
     this.canOrderWithoutStock = false,
     this.customDiscountRate = 0,
     this.minimumOrderAmount,
+    this.catalogMode,
   });
 
   Map<String, dynamic> toJson() => {
@@ -119,5 +137,7 @@ class UserCompanySettingItem {
         'customDiscountRate': customDiscountRate,
         // null AÇIKÇA gönderiliyor: "minimum yok" bir DEĞER, eksiklik değil.
         'minimumOrderAmount': minimumOrderAmount,
+        // Katalog modunda ise tersi: null "dokunma" demek, gövdeye girmez.
+        if (catalogMode != null) 'catalogMode': catalogMode,
       };
 }

@@ -55,6 +55,8 @@ class VariantGroupMemberModel {
     required this.isManual,
     required this.isParent,
     this.erpSource,
+    this.salesUnitName,
+    this.salesUnitSize,
   });
 
   final String productId;
@@ -62,6 +64,12 @@ class VariantGroupMemberModel {
   final String? sku;
   final String? design;
   final String? color;
+
+  /// FAZ 36/37 — üyenin satış birimi ("Комплект 33 кг"). Aynı ürünün
+  /// ambalajları varyant grubuyla elle gruplanır; sitedeki seçenek etiketi
+  /// bu addır (K35.6). Satış birimsiz üyede `null` (API alanı yazmıyor).
+  final String? salesUnitName;
+  final double? salesUnitSize;
   final int stockAmount;
   final String? mainImage;
   int sortOrder;
@@ -85,6 +93,8 @@ class VariantGroupMemberModel {
       isManual: json['isManual'] ?? false,
       isParent: json['isParent'] ?? false,
       erpSource: json['erpSource'],
+      salesUnitName: json['salesUnitName'],
+      salesUnitSize: (json['salesUnitSize'] as num?)?.toDouble(),
     );
   }
 }
@@ -123,7 +133,15 @@ class VariantExclusionModel {
 /// It only pre-fills a search box, so an imperfect result is harmless — the admin
 /// can always refine with a manual search.
 String variantBaseQuery(String name, {String? design, String? color}) {
+  // FAZ 37 — ambalaj grubu (K35.6): aynı ürünün ambalajları adda yalnız
+  // ambalaj parçasıyla ayrışıyor ("Герметик X (30A+3B) кг" / "(27A+2.7B)",
+  // "Эмаль Y 2,8 кг" / "0,9 кг"). Arama "içerir" ile çalıştığı için o
+  // parçadan ÖNCEKİ kısım aranır; yoksa yalnız ürünün kendisi bulunurdu.
+  final package = _packageToken.firstMatch(name);
   var base = name;
+  if (package != null && name.substring(0, package.start).trim().length >= 3) {
+    base = name.substring(0, package.start);
+  }
 
   // Remove this product's own known design/color tokens first
   if (design != null && design.trim().isNotEmpty) {
@@ -151,6 +169,16 @@ String variantBaseQuery(String name, {String? design, String? color}) {
   return base.length >= 3 ? base : name.trim();
 }
 
+/// Addaki ambalaj parçası: iki bileşenli set `(30A+3B)` (latin/kiril A-B,
+/// virgüllü ondalık) ya da ağırlık `25 кг`. Sunucunun öneri desenleriyle
+/// aynı (`SalesUnitRules.cs`). Dart'ın `\b`'si kiril harfi tanımadığı için
+/// ağırlığın sonu açık bakışla denetlenir ("кгм" eşleşmez).
+final RegExp _packageToken = RegExp(
+  r'\(\s*\d+(?:[.,]\d+)?\s*[AАaа]\s*\+\s*\d+(?:[.,]\d+)?\s*[BВbв]\s*\)'
+  r'|\d+(?:[.,]\d+)?\s*(?:кг|kg)(?![A-Za-zА-Яа-яЁё0-9])',
+  caseSensitive: false,
+);
+
 /// Lightweight product row used by the product picker dialogs.
 /// Parsed from GET api/products (PascalCase keys).
 class VariantProductPickModel {
@@ -160,12 +188,17 @@ class VariantProductPickModel {
     this.sku,
     this.mainImage,
     this.erpSource,
+    this.salesUnitName,
   });
 
   final String productId;
   final String name;
   final String? sku;
   final String? mainImage;
+
+  /// FAZ 37 — satış birimi adı: grup kurarken aynı ürünün ambalajları
+  /// ("Комплект 33 кг", "Комплект 29,7 кг") kolay seçilsin.
+  final String? salesUnitName;
 
   /// Ürünün şirketi (`products.erpsource`, kod). Grup kurarken ilk seçilen
   /// ürün grubun şirketini belirliyor; sonraki aramalar buna daraltılıyor.
@@ -178,6 +211,7 @@ class VariantProductPickModel {
       sku: json['Sku'],
       mainImage: json['MainImage'],
       erpSource: json['ErpSource'],
+      salesUnitName: json['SalesUnitName'],
     );
   }
 }

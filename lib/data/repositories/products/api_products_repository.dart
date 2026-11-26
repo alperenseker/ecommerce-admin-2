@@ -6,8 +6,10 @@ import 'package:cwt_ecommerce_admin_panel/data/repositories/products/products_re
 import 'package:dio/dio.dart' as dio_pkg;
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../../features/product_management/models/product_bulk_activation_model.dart';
 import '../../../features/product_management/models/product_import_result_model.dart';
 import '../../../features/product_management/models/product_model.dart';
+import '../../../features/product_management/models/sales_unit_model.dart';
 import 'package:t_utils/t_utils.dart';
 import '../../../utils/constants/text_strings.dart';
 
@@ -134,7 +136,9 @@ class ApiProductRepository extends TApiRepositoryController<ProductModel>
       final response = await dio.get(
         getEndpoint(),
         queryParameters: {
-          'pageSize': 3500,
+          // FAZ 46: 3500 → 10000. Süzgeçler (depo dahil) istemcide
+          // uygulanıyor; liste tek seferde gelmeli (Fores ~3.200 ürün).
+          'pageSize': 10000,
           'admin': true,
           if (erpSource != null && erpSource.isNotEmpty) 'erpSource': erpSource,
         },
@@ -527,6 +531,206 @@ class ApiProductRepository extends TApiRepositoryController<ProductModel>
     } catch (e) {
       throw handleException(e);
     }
+  }
+
+  // ── FAZ 37: satış birimi ────────────────────────────────────────────────
+
+  @override
+  Future<List<SalesUnitRow>> updateSalesUnits(List<SalesUnitRow> rows) async {
+    if (rows.isEmpty) return const [];
+    if (rows.length > SalesUnitRules.maxRowsPerRequest) {
+      throw SalesUnitWriteException(TTexts.salesUnitTooManyRows
+          .trParams({'max': '${SalesUnitRules.maxRowsPerRequest}'}));
+    }
+
+    try {
+      final response = await dio.put(
+        '${getEndpoint()}/sales-units',
+        data: rows.map((r) => r.toJson()).toList(),
+      );
+
+      final data = response.data;
+      if (data is! Map || data['Success'] != true) {
+        throw SalesUnitWriteException(
+            (data is Map ? data['Message'] : null)?.toString() ??
+                TTexts.somethingWentWrong.tr);
+      }
+
+      return ((data['Data'] ?? []) as List)
+          .map((e) => SalesUnitRow.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } on dio_pkg.DioException catch (e) {
+      throw _salesUnitError(e);
+    } on SalesUnitWriteException {
+      rethrow;
+    } catch (e) {
+      throw SalesUnitWriteException(handleException(e));
+    }
+  }
+
+  /// Uç hep ya hiç: hata ne olursa olsun HİÇBİR satır yazılmadı. Sunucunun
+  /// mesajı olduğu gibi gösterilir — "3 ürün bulunamadı ya da şirketinize
+  /// ait değil: …" gibi bir açıklamanın genel "kayıt yok"a dönüşmesi, adminin
+  /// hangi ürünün sorun olduğunu bulmasını imkânsızlaştırırdı.
+  SalesUnitWriteException _salesUnitError(dio_pkg.DioException e) {
+    final status = e.response?.statusCode;
+    final body = e.response?.data;
+    final message = body is Map ? body['Message']?.toString() : null;
+
+    if (status == 400 && body is Map && body['ErrorDetails'] is List) {
+      final issues = (body['ErrorDetails'] as List)
+          .whereType<Map>()
+          .map((x) => SalesUnitIssue.fromJson(Map<String, dynamic>.from(x)))
+          .toList();
+      return SalesUnitWriteException(
+          message ?? TTexts.salesUnitValidationFailed.tr,
+          issues: issues);
+    }
+
+    if (status == 403) return SalesUnitWriteException(TTexts.accessForbidden.tr);
+    if ((status == 400 || status == 404) && message != null && message.isNotEmpty) {
+      return SalesUnitWriteException(message);
+    }
+
+    return SalesUnitWriteException(handleException(e));
+  }
+
+  @override
+  Future<SalesUnitSuggestionResult> fetchSalesUnitSuggestions(
+      {String? erpSource}) async {
+    try {
+      final response = await dio.get(
+        '${getEndpoint()}/sales-unit-suggestions',
+        queryParameters: {
+          if (erpSource != null && erpSource.isNotEmpty) 'erpSource': erpSource,
+        },
+      );
+
+      final data = response.data;
+      if (data is! Map || data['Success'] != true) {
+        throw (data is Map ? data['Message'] : null)?.toString() ??
+            TTexts.somethingWentWrong.tr;
+      }
+
+      return SalesUnitSuggestionResult(
+        items: ((data['Data'] ?? []) as List)
+            .map((e) => SalesUnitSuggestion.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        message: (data['Message'] ?? '').toString(),
+      );
+    } catch (e) {
+      throw handleException(e);
+    }
+  }
+
+  // ── FAZ 46: toplu aç / satıştan kaldır ─────────────────────────────────
+
+  @override
+  Future<ProductBulkActivationResult> bulkActivation({
+    required List<String> productIds,
+    required ProductBulkAction action,
+    required bool dryRun,
+  }) async {
+    try {
+      final response = await dio.post(
+        '${getEndpoint()}/bulk-activation',
+        data: {
+          'ProductIds': productIds,
+          'Action': action.apiValue,
+          'DryRun': dryRun,
+        },
+        // Uygulama 10.000 ürüne kadar tek transaction; genel 30 sn'lik
+        // okuma sınırı büyük seçimde dar kalabilir.
+        options: dio_pkg.Options(receiveTimeout: const Duration(minutes: 2)),
+      );
+
+      return ProductBulkActivationResult.fromJson(_bulkData(response.data));
+    } on dio_pkg.DioException catch (e) {
+      throw _bulkError(e);
+    } on ProductBulkActivationException {
+      rethrow;
+    } catch (e) {
+      throw ProductBulkActivationException(describeApiError(e));
+    }
+  }
+
+  @override
+  Future<ProductBulkUndoResult> undoBulkActivation(String runId) async {
+    try {
+      final response = await dio.post(
+        '${getEndpoint()}/bulk-activation/${Uri.encodeComponent(runId)}/undo',
+        options: dio_pkg.Options(receiveTimeout: const Duration(minutes: 2)),
+      );
+
+      return ProductBulkUndoResult.fromJson(_bulkData(response.data));
+    } on dio_pkg.DioException catch (e) {
+      throw _bulkError(e);
+    } on ProductBulkActivationException {
+      rethrow;
+    } catch (e) {
+      throw ProductBulkActivationException(describeApiError(e));
+    }
+  }
+
+  @override
+  Future<List<ProductBulkRun>> fetchBulkActivationRuns({int limit = 10}) async {
+    try {
+      final response = await dio.get(
+        '${getEndpoint()}/bulk-activation/runs',
+        queryParameters: {'limit': limit},
+      );
+
+      final data = response.data;
+      if (data is! Map || data['Success'] != true) {
+        throw ProductBulkActivationException(
+            (data is Map ? data['Message'] : null)?.toString() ??
+                TTexts.somethingWentWrong.tr);
+      }
+
+      return ((data['Data'] ?? const []) as List)
+          .whereType<Map>()
+          .map((row) => ProductBulkRun.fromJson(Map<String, dynamic>.from(row)))
+          .toList();
+    } on dio_pkg.DioException catch (e) {
+      throw _bulkError(e);
+    } on ProductBulkActivationException {
+      rethrow;
+    } catch (e) {
+      throw ProductBulkActivationException(describeApiError(e));
+    }
+  }
+
+  /// Başarılı cevabın `Data` nesnesi; `Success != true` ise sunucunun mesajı.
+  Map<String, dynamic> _bulkData(dynamic data) {
+    if (data is! Map || data['Success'] != true) {
+      throw ProductBulkActivationException(
+          (data is Map ? data['Message'] : null)?.toString() ??
+              TTexts.somethingWentWrong.tr);
+    }
+    final payload = data['Data'];
+    return payload is Map ? Map<String, dynamic>.from(payload) : <String, dynamic>{};
+  }
+
+  /// Sunucunun mesajı olduğu gibi gösterilir; durum kodu da taşınır (geri
+  /// almada 404 ile 409 ayrı anlatılıyor). Uç hiç yoksa (API henüz
+  /// yayımlanmadı) 404/405 gelir — kullanıcıya "özellik sunucuda yok" denir.
+  ProductBulkActivationException _bulkError(dio_pkg.DioException e) {
+    final status = e.response?.statusCode;
+    final body = e.response?.data;
+    final message = body is Map ? body['Message']?.toString() : null;
+
+    if (message != null && message.isNotEmpty) {
+      return ProductBulkActivationException(message, statusCode: status);
+    }
+    if (status == 403) {
+      return ProductBulkActivationException(TTexts.accessForbidden.tr,
+          statusCode: status);
+    }
+    if (status == 404 || status == 405) {
+      return ProductBulkActivationException(TTexts.bulkNotAvailable.tr,
+          statusCode: status);
+    }
+    return ProductBulkActivationException(describeApiError(e), statusCode: status);
   }
 
   /// `attachment; filename="products-fores-20260917-1030.xlsx"` → dosya adı.

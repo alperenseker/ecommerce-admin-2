@@ -12,6 +12,7 @@ import '../../data_management/models/brand_model.dart';
 import '../../data_management/models/unit_model.dart';
 import 'product_attribute_model.dart';
 import 'product_variation_model.dart';
+import 'sales_unit_model.dart';
 
 class ProductModel {
   // Basic Information
@@ -115,6 +116,37 @@ class ProductModel {
   /// Kimlik değil **kod** taşır (`fores`, `foral`).
   String? erpSource;
 
+  // ── FAZ 36/37: satış birimi ─────────────────────────────────────────────
+  // Satış birimi (salesUnitSize) DOLUYSA API'nin [price]'ı ambalaj fiyatı,
+  // [stock]'u ambalaj cinsinden stoktur; 1C'nin değerleri [basePrice] ve
+  // [stockBaseQty]'de. Boşsa ürün bugünkü gibidir.
+  // Yazma ürün PUT'undan DEĞİL, `PUT /api/products/sales-units`'ten
+  // ([salesUnitRow], [applySalesUnit]).
+
+  /// 1C birimi (кг, шт …). Senkron yazar, panel salt okur.
+  String? baseUnit;
+
+  /// 1C'nin kesin stoğu, taban birimde (712,8 kg).
+  double? stockBaseQty;
+
+  /// Taban birim fiyatı (821 ₸/кг). Satış birimi yoksa [price] ile aynı.
+  double? basePrice;
+
+  /// Satış birimi adı ("Комплект 33 кг").
+  String? salesUnitName;
+
+  /// 1 satış birimi = kaç taban birim (33). `null` = satış birimi yok.
+  double? salesUnitSize;
+
+  /// En az sipariş adedi (satış birimi cinsinden). `null` = 1.
+  int? minOrderQty;
+
+  /// Adet adımı. `null` = 1.
+  int? orderStep;
+
+  /// Bir palette kaç satış birimi — yalnız bilgi.
+  int? unitsPerPallet;
+
   ProductModel({
     required this.id,
     required this.title,
@@ -186,7 +218,56 @@ class ProductModel {
     this.weightGross,
     this.volume,
     this.erpSource,
+    this.baseUnit,
+    this.stockBaseQty,
+    this.basePrice,
+    this.salesUnitName,
+    this.salesUnitSize,
+    this.minOrderQty,
+    this.orderStep,
+    this.unitsPerPallet,
   });
+
+  /// Ürünün satış birimi var mı (API kuralı: miktar dolu ve pozitif).
+  bool get hasSalesUnit => (salesUnitSize ?? 0) > 0;
+
+  /// Ürünün kayıtlı satış birimi, `PUT sales-units` satırı olarak.
+  SalesUnitRow get salesUnitRow => hasSalesUnit
+      ? SalesUnitRow(
+          productId: id,
+          salesUnitName: salesUnitName,
+          salesUnitSize: salesUnitSize,
+          minOrderQty: minOrderQty,
+          orderStep: orderStep,
+          unitsPerPallet: unitsPerPallet,
+        )
+      : SalesUnitRow.clear(id);
+
+  /// Yazılmış satış birimini modele işler (sunucunun döndürdüğü satır).
+  ///
+  /// [price] ve [stock] **görüntü için** yeniden hesaplanır: API ürün
+  /// yanıtında bunları satış birimine göre veriyor (ambalaj fiyatı/stoğu)
+  /// ve liste yenilenene kadar eski birimde kalmasınlar. Kural sunucudakinin
+  /// aynısı (`SalesUnitRules.UnitPrice` / `UnitsInStock`); liste
+  /// yenilendiğinde değerler zaten sunucudan gelir.
+  void applySalesUnit(SalesUnitRow row) {
+    final size = row.salesUnitSize;
+    final hasUnit = (size ?? 0) > 0;
+
+    salesUnitName = hasUnit ? row.salesUnitName : null;
+    salesUnitSize = hasUnit ? size : null;
+    minOrderQty = hasUnit ? row.minOrderQty : null;
+    orderStep = hasUnit ? row.orderStep : null;
+    unitsPerPallet = hasUnit ? row.unitsPerPallet : null;
+
+    // Faz 36 öncesi API yanıtında taban değerler yok — tahmin yürütme.
+    if (basePrice != null) price = hasUnit ? basePrice! * size! : basePrice!;
+    if (stockBaseQty != null) {
+      stock = hasUnit
+          ? SalesUnitRules.unitsInStock(stockBaseQty!, size!)
+          : stockBaseQty!.floor();
+    }
+  }
 
   /// Helper Function
   ///
@@ -651,16 +732,29 @@ class ProductModel {
           ? DateTime.tryParse(json['PublishedAt'])
           : null,
 
-      // New Api fields
-      unitsPerBox: json['UnitsPerBox'] ?? 0,
-      weightNet: json['WeightNet']?.toDouble() ?? 0,
-      weightGross: json['WeightGross']?.toDouble() ?? 0,
-      volume: json['Volume']?.toDouble() ?? 0,
+      // Lojistik ölçüleri. FAZ 37 — boş değer BOŞ kalır: eskiden `?? 0` ile
+      // 0 okunuyor, form kaydedilince 0 yazılıyordu (boş ≠ 0). API null
+      // alanı yanıta hiç koymuyor (`WhenWritingNull`).
+      unitsPerBox: (json['UnitsPerBox'] as num?)?.toInt(),
+      weightNet: (json['WeightNet'] as num?)?.toDouble(),
+      weightGross: (json['WeightGross'] as num?)?.toDouble(),
+      volume: (json['Volume'] as num?)?.toDouble(),
 
       // Faz 23 — ürünün şirketi (kod). Alan yoksa null kalır; eski/kısmi
       // yanıtlarda (updateSingleField'in yeniden kurduğu harita gibi) da
       // çökmemeli.
       erpSource: (json['ErpSource'] ?? json['erpSource'])?.toString(),
+
+      // FAZ 36 — satış birimi. Satış birimsiz üründe SalesUnit* anahtarları
+      // yanıtta yok (null yazılmıyor); BasePrice ve StockBaseQty her üründe.
+      baseUnit: json['BaseUnit']?.toString(),
+      stockBaseQty: (json['StockBaseQty'] as num?)?.toDouble(),
+      basePrice: (json['BasePrice'] as num?)?.toDouble(),
+      salesUnitName: json['SalesUnitName']?.toString(),
+      salesUnitSize: (json['SalesUnitSize'] as num?)?.toDouble(),
+      minOrderQty: (json['MinOrderQty'] as num?)?.toInt(),
+      orderStep: (json['OrderStep'] as num?)?.toInt(),
+      unitsPerPallet: (json['UnitsPerPallet'] as num?)?.toInt(),
     );
   }
 

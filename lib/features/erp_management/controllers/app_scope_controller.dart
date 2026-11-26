@@ -80,7 +80,7 @@ class AppScopeController extends GetxController {
   bool get canWriteBankDetails => isSuperAdmin || sources.isNotEmpty;
 
   /// Şirket kaydının **BAĞLANTI ve SENKRON** alanları: görünen ad, aktiflik,
-  /// senkron anahtarı/saati, `hideWhenNoCategory`. Faz 20 kararı: şirket kaydı
+  /// senkron anahtarı/saati. Faz 20 kararı: şirket kaydı
   /// şirketler arası **ortak** kaynaktır, yalnız `superAdmin` yazar
   /// (`PUT /api/erp-sources/{id}` → `[Authorize(Roles = "superAdmin")]`).
   ///

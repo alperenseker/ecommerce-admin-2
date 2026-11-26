@@ -10,19 +10,27 @@ import '../../../controllers/erp_source_controller.dart';
 import '../../../models/erp_source_model.dart';
 import '../../../models/price_category_model.dart';
 import '../../../models/sync_run_model.dart';
+import 'stock_warehouses_section.dart';
 
 /// Tek bir şirketin (1C bağlantısının) satırı.
 ///
 /// **Bağlantı bilgileri (adres, kullanıcı, şifre) buradan değiştirilemez** —
 /// `code` `products.erpsource` ile bağlı, şifre sunucudaki `appsettings`'te.
 /// Panelden yönetilen alanlar: ad, aktiflik, misafir varsayılan fiyat listesi,
-/// kategorisiz müşteride gizleme, senkron ayarları.
+/// senkron ayarları.
+///
+/// **FAZ 43:** "listesi yoksa ürünleri gizle" (`hideWhenNoCategory`) anahtarı
+/// kaldırıldı — API hiçbir sorguda kullanmıyordu (ölü ayar). Kolon ve API
+/// alanı yerinde duruyor (veri silme yok); panel artık okumuyor/yazmıyor.
 ///
 /// 🔴 **Faz 33 — rol davranışı.** Kartın kontrolleri iki gruba ayrıldı:
 ///  * **Şirkete ait** (her ikisi de `admin`'e AÇIK, dar uçlardan yazılıyor):
 ///    varsayılan fiyat listesi (K33.1) ve misafir fiyat kararı (Faz 28).
 ///  * **Bağlantı ve senkron** (`superAdmin`, `PUT /api/erp-sources/{id}`):
-///    ad, aktiflik, senkron anahtarı/saati, `hideWhenNoCategory` (K33.3).
+///    ad, aktiflik, senkron anahtarı/saati (K33.3).
+///
+/// **FAZ 46:** şirkete ait gruba "Склады для остатков на сайте" eklendi
+/// ([StockWarehousesSection], dar uç `PATCH {id}/stock-warehouses`).
 ///
 /// İkinci grup `admin`'de **kilitli** (`onChanged: null`) ve sebebi kartta
 /// **bir kez** yazıyor — görünmez YAPILMADI (K33.2): şirket admininin sistemin
@@ -67,19 +75,19 @@ class ErpSourceCard extends StatelessWidget {
             _defaultPriceCategory(context, categories, busy, canWriteConnection),
             SizedBox(height: TSizes().spaceBtwItems),
 
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: source.hideWhenNoCategory,
-              onChanged: connectionLocked
-                  ? null
-                  : (value) => controller.updateSource(source, hideWhenNoCategory: value),
-              title: Text(TTexts.hideWhenNoCategory.tr),
-              subtitle: Text(TTexts.hideWhenNoCategoryDesc.tr),
-            ),
-            SizedBox(height: TSizes().spaceBtwItems),
-
             _guestPrices(context, busy),
             SizedBox(height: TSizes().spaceBtwItems),
+
+            // FAZ 46 (K46.4) — site stoğu depoları: şirkete ait, `admin`'e
+            // AÇIK (dar uç). Depo listesi alınamazsa bölüm hiç çizilmez;
+            // görünürken alt boşluğunu kendisi bırakır.
+            StockWarehousesSection(
+              key: ValueKey('stock-warehouses-${source.id}'),
+              controller: controller,
+              source: source,
+              busy: busy,
+              syncAvailable: controller.syncFeatureAvailable.value,
+            ),
 
             _syncSettings(context, connectionLocked),
 

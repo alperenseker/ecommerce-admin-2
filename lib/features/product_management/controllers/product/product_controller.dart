@@ -2,11 +2,17 @@ import 'package:cwt_ecommerce_admin_panel/features/data_management/controllers/c
 import 'package:flutter/material.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart' as TNotificationOverlay;
 import 'package:get/get.dart';
+// Dosyanın eski `TNotificationOverlay` öneki flutter_chat_ui'yi gösteriyor;
+// FAZ 46'nın gerçek bildirimleri bu önekle.
+import 'package:t_overlay_notification/t_overlay_notification.dart' as overlay;
 
 import '../../../../data/abstract/base_data_table_controller.dart';
 import '../../../../data/repositories/products/products_repository.dart';
+import '../../../../data/repositories/warehouses/warehouse_repository.dart';
 import '../../../../utils/constants/enums.dart';
+import '../../../../utils/constants/text_strings.dart';
 import '../../../erp_management/controllers/app_scope_controller.dart';
+import '../../../erp_management/models/warehouse_model.dart';
 import '../../models/product_model.dart';
 import '../../models/product_variation_model.dart';
 import 'product_variations_controller.dart';
@@ -90,6 +96,7 @@ class ProductController extends TBaseTableController<ProductModel>
   //     .obs;
 
   bool get hasActiveFilters =>
+      filterWarehouseGuids.value.isNotEmpty ||
       filterMinStock.value != null ||
       filterMaxStock.value != null ||
       filterFeatured.value != null ||
@@ -101,6 +108,7 @@ class ProductController extends TBaseTableController<ProductModel>
       filterMaxImages.value != null;
 
   void clearFilters() {
+    _clearWarehouseFilter();
     filterMinStock.value = null;
     filterMaxStock.value = null;
     filterFeatured.value = null;
@@ -113,7 +121,16 @@ class ProductController extends TBaseTableController<ProductModel>
   }
 
   List<ProductModel> applyFilters(List<ProductModel> items) {
+    // FAZ 46 — depo süzgeci: seçili depolardan birinde stoğu olan ürünler
+    // (kimlikler sunucudan, K46.2). Kapanış dışında okunuyor ki liste boşken
+    // de Obx bu değere abone olsun.
+    final warehouseIds = warehouseProductIds.value;
+
     return items.where((item) {
+      if (warehouseIds != null &&
+          !warehouseIds.contains(item.id.toLowerCase())) {
+        return false;
+      }
       if (filterMinStock.value != null &&
           item.getStockTotal < filterMinStock.value!) {
         return false;
@@ -249,11 +266,17 @@ class ProductController extends TBaseTableController<ProductModel>
     // tabController.addListener(() => update()); // Refresh UI on tab change
 
     // Şirket seçimi değişince liste **baştan** yüklenir: sayfalama sunucuda,
-    // elde tutulan sayfalar başka bir şirkete ait olabilir.
+    // elde tutulan sayfalar başka bir şirkete ait olabilir. Depo listesi de
+    // o şirketinkine iner (FAZ 46).
     _scopeWorker = ever<String?>(
       AppScopeController.instance.selectedSourceId,
-      (_) => refreshData(),
+      (_) {
+        refreshData();
+        loadWarehouses();
+      },
     );
+
+    loadWarehouses();
   }
 
   @override
@@ -399,11 +422,143 @@ class ProductController extends TBaseTableController<ProductModel>
         (displayedCount.value + loadMoreLimit).clamp(0, allItemsForTab.length);
   }
 
+  // ── FAZ 37: toplu satış birimi için seçim ───────────────────────────────
+
+  /// Seçili ürünler **kimlikle** tutulur (sıra numarasıyla değil): arama,
+  /// sekme ya da süzgeç değişince seçim kaybolmasın ve kaymasın.
+  final RxSet<String> selectedProductIds = <String>{}.obs;
+
+  void toggleProductSelection(String productId, bool selected) {
+    if (selected) {
+      selectedProductIds.add(productId);
+    } else {
+      selectedProductIds.remove(productId);
+    }
+  }
+
+  void selectProducts(Iterable<ProductModel> items) =>
+      selectedProductIds.addAll(items.map((p) => p.id));
+
+  void clearProductSelection() => selectedProductIds.clear();
+
+  /// Seçili ürünler, listede bulundukları hâliyle.
+  List<ProductModel> get selectedProducts =>
+      allItems.where((p) => selectedProductIds.contains(p.id)).toList();
+
+  /// Açık sekmenin arama + süzgeçten geçmiş ürünleri — tablonun gösterdiği
+  /// küme, "daha fazla" sınırı olmadan ("tümünü seç" bunu kullanır).
+  List<ProductModel> get filteredForCurrentTab => applyFilters(
+      currentTabIndex.value == 0 ? publishedProducts : draftProducts);
+
+  // ── FAZ 46: depo süzgeci ────────────────────────────────────────────────
+
+  final WarehouseRepository _warehouseRepository =
+      Get.find<WarehouseRepository>();
+
+  /// Süzgeçte seçilebilecek depolar: kapsamdaki şirket(ler)in; superAdmin
+  /// üst çubukta şirket seçtiyse yalnız o şirketin. **Boşsa bölüm çizilmez**
+  /// (uç henüz yayında değil, FAZ 46 SQL'i koşulmadı ya da depo verisi yok) —
+  /// ürün listesi bugünkü gibi çalışır.
+  final RxList<WarehouseModel> warehouses = <WarehouseModel>[].obs;
+
+  /// Uygulanmış depo seçimi (GUID'ler). Boş = süzgeç yok.
+  final Rx<Set<String>> filterWarehouseGuids = Rx<Set<String>>(<String>{});
+
+  /// Seçili depolarda stoğu olan ürünlerin kimlikleri (küçük harf).
+  /// `null` = depo süzgeci yok.
+  final Rxn<Set<String>> warehouseProductIds = Rxn<Set<String>>();
+
+  /// Depo üyeliği sunucudan okunuyor.
+  final RxBool warehouseFilterLoading = false.obs;
+
+  // Yarışan istekler: yalnız en son isteğin cevabı uygulanır.
+  int _warehouseListRequest = 0;
+  int _warehouseFilterRequest = 0;
+
+  /// Depo listesini (yeniden) yükler. Hata ya da boş liste **sessizce**
+  /// bölümü gizler; o durumda süzgeç de kalkar (görünmeyen bir süzgeç listeyi
+  /// daraltmasın). Seçimde yeni listede olmayan depo kalmışsa düşürülür.
+  Future<void> loadWarehouses() async {
+    final request = ++_warehouseListRequest;
+
+    try {
+      final result = await _warehouseRepository.getWarehouses(
+        erpSource: AppScopeController.instance.filterSourceId,
+      );
+      if (request != _warehouseListRequest) return;
+      warehouses.assignAll(result.items);
+    } catch (e) {
+      if (request != _warehouseListRequest) return;
+      warehouses.clear();
+      debugPrint('FAZ 46 depo listesi alınamadı (bölüm gizli): $e');
+    }
+
+    final known = warehouses.map((w) => w.guid).toSet();
+    final selected = filterWarehouseGuids.value;
+    final kept = selected.where(known.contains).toSet();
+    if (kept.length != selected.length) await setWarehouseFilter(kept);
+  }
+
+  /// Depo seçimini uygular: seçili depoların ürün kimliklerini sunucudan alır
+  /// ve [applyFilters] o kümeyle (diğer süzgeçlerle VE) süzer. Boş seçim
+  /// süzgeci kaldırır. Okunamazsa önceki süzgeç **olduğu gibi** kalır ve hata
+  /// bildirilir — ekrandaki seçim ile uygulanan süzgeç ayrışmasın.
+  Future<void> setWarehouseFilter(Set<String> guids) async {
+    if (guids.isEmpty) {
+      _clearWarehouseFilter();
+      return;
+    }
+
+    final request = ++_warehouseFilterRequest;
+    try {
+      warehouseFilterLoading.value = true;
+
+      // Sunucuya depo listesindeki sırayla gider (kararlı istek).
+      final ordered = warehouses
+          .map((w) => w.guid)
+          .where(guids.contains)
+          .toList();
+      final stocks = await _warehouseRepository
+          .getProductsInWarehouses(ordered.isEmpty ? guids.toList() : ordered);
+      if (request != _warehouseFilterRequest) return;
+
+      warehouseProductIds.value =
+          stocks.map((s) => s.productId.toLowerCase()).toSet();
+      filterWarehouseGuids.value = Set<String>.unmodifiable(guids);
+    } catch (e) {
+      if (request != _warehouseFilterRequest) return;
+      final context = Get.context;
+      if (context != null && context.mounted) {
+        overlay.TNotificationOverlay.error(
+          context: context,
+          title: TTexts.warehouseFilterFailed.tr,
+          subTitle: e.toString(),
+          duration: const Duration(seconds: 8),
+        );
+      }
+    } finally {
+      if (request == _warehouseFilterRequest) {
+        warehouseFilterLoading.value = false;
+      }
+    }
+  }
+
+  void _clearWarehouseFilter() {
+    // Uçuştaki bir üyelik isteği sonradan gelip süzgeci geri kurmasın.
+    _warehouseFilterRequest++;
+    warehouseFilterLoading.value = false;
+    filterWarehouseGuids.value = const <String>{};
+    warehouseProductIds.value = null;
+  }
+
   Future<void> refreshData() async {
     page.value = 2;
     allItems.clear();
     filteredItems.clear();
     selectedRows.clear();
+    // Yeniden yükleme (ör. superAdmin şirket değiştirdi) başka ürünler
+    // getirebilir; görünmeyen bir seçim toplu düzenlemeye sızmasın.
+    selectedProductIds.clear();
     statusToggleSwitchLoaders.clear();
     featuredToggleSwitchLoaders.clear();
     allItemsFetched.value = false;

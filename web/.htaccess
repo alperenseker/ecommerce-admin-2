@@ -1,5 +1,5 @@
 # =====================================================================
-#  FORES ADMIN PANELİ (Flutter web) — derin bağlantı / sayfa yenileme
+#  SIEGER ADMIN PANELİ (Flutter web) — derin bağlantı / sayfa yenileme
 # =====================================================================
 #
 #  SORUN: panel `usePathUrlStrategy()` kullanıyor (main.dart), yani adres
@@ -24,6 +24,11 @@
 #     İleride Plesk'te "statik dosyaları nginx doğrudan sunsun" açılırsa bu
 #     dosya devre dışı kalır; o durumda aynı kural nginx tarafında
 #     `try_files $uri $uri/ /admin/index.html;` olarak yazılmalı.
+#
+#  ⚠️ admin-2: web-2'nin alan adında /admin/ altında yayınlanır (K2.18,
+#     `--base-href /admin/`) → https://m.sieger.one/admin/. 2026-11-12
+#     ölçümü (m.sieger.one, ps.kz Plesk): `.htaccess` işleniyor — derin yol
+#     (/admin/products) 200 + panel, /admin/.htaccess 403.
 # =====================================================================
 
 <IfModule mod_rewrite.c>
@@ -44,4 +49,30 @@
 
     # 3) Kalan her şey panelin giriş dosyasına (SPA girişi).
     RewriteRule ^ index.html [L]
+</IfModule>
+
+# =====================================================================
+#  ÖNBELLEK — Flutter'ın sürümsüz giriş dosyaları (2026-11-12)
+# =====================================================================
+#
+#  SORUN: index.html, flutter_bootstrap.js, main.dart.js … adlarında ya da
+#  bağlantılarında sürüm (?v=) TAŞIMIYOR. Uzun önbellekle gelirlerse yeni
+#  bir panel yüklemesi tarayıcıda görünmez; daha kötüsü, yeni index.html
+#  eski main.dart.js ile karışır. m.sieger.one'da ölçüldü: nginx var olan
+#  dosyaları kendisi sunup `expires max` (10 yıl) ekliyordu.
+#
+#  ÇÖZÜM: bu dosyalar her açılışta sunucuya sorulsun (no-cache). Değişmediyse
+#  sunucu 304 döner, 6 MB'lık main.dart.js yeniden inmez.
+#
+#  ⚠️ Plesk'te "Smart static files processing" / "Serve static files
+#     directly by nginx" AÇIKSA var olan dosyaları nginx sunar ve bu blok
+#     HİÇ çalışmaz. m.sieger.one'da ikisi de kapalı olmalı (Apache & nginx
+#     Settings). Doğrulama: `curl -sI https://m.sieger.one/admin/main.dart.js`
+#     → `cache-control: no-cache, must-revalidate`.
+# =====================================================================
+
+<IfModule mod_headers.c>
+    <FilesMatch "^(index\.html|flutter_bootstrap\.js|flutter\.js|main\.dart\.js|flutter_service_worker\.js|version\.json|manifest\.json)$">
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
 </IfModule>

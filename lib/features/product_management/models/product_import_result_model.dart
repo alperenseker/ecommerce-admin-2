@@ -161,6 +161,7 @@ class ProductExportFilter {
     this.missingShortDescription = false,
     this.missingImage = false,
     this.missingMeasures = false,
+    this.warehouseGuids = const [],
     this.page = 1,
     this.pageSize = 3000,
   });
@@ -184,6 +185,10 @@ class ProductExportFilter {
   final bool missingImage;
   final bool missingMeasures;
 
+  /// FAZ 46 — yalnız seçili depolardan birinde şu an fiziksel stoğu olan
+  /// ürünler (K46.2). Boş = depo süzgeci yok.
+  final List<String> warehouseGuids;
+
   final int page;
   final int pageSize;
 
@@ -198,6 +203,7 @@ class ProductExportFilter {
     bool? missingShortDescription,
     bool? missingImage,
     bool? missingMeasures,
+    List<String>? warehouseGuids,
     int? page,
     int? pageSize,
     bool clearErpSource = false,
@@ -218,6 +224,7 @@ class ProductExportFilter {
           missingShortDescription ?? this.missingShortDescription,
       missingImage: missingImage ?? this.missingImage,
       missingMeasures: missingMeasures ?? this.missingMeasures,
+      warehouseGuids: warehouseGuids ?? this.warehouseGuids,
       page: page ?? this.page,
       pageSize: pageSize ?? this.pageSize,
     );
@@ -234,6 +241,7 @@ class ProductExportFilter {
         if (missingShortDescription) 'MissingShortDescription': true,
         if (missingImage) 'MissingImage': true,
         if (missingMeasures) 'MissingMeasures': true,
+        if (warehouseGuids.isNotEmpty) 'WarehouseGuids': warehouseGuids,
         'Page': page,
         'PageSize': pageSize,
       };

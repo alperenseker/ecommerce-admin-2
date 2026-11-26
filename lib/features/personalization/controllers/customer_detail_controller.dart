@@ -2,9 +2,11 @@ import 'package:cwt_ecommerce_admin_panel/data/repositories/address/address_repo
 import 'package:cwt_ecommerce_admin_panel/data/repositories/price_categories/price_category_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/user/company_settings_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/user/credit_limit_repository.dart';
+import 'package:cwt_ecommerce_admin_panel/data/repositories/user/customer_product_rules_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/user/user_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/user/user_settings_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/features/erp_management/models/price_category_model.dart';
+import 'package:cwt_ecommerce_admin_panel/features/personalization/models/customer_product_rule_model.dart';
 import 'package:cwt_ecommerce_admin_panel/features/personalization/models/user_company_setting_model.dart';
 import 'package:cwt_ecommerce_admin_panel/features/personalization/models/user_credit_limit_model.dart';
 import 'package:cwt_ecommerce_admin_panel/features/personalization/models/user_settings_model.dart';
@@ -16,6 +18,7 @@ import '../../erp_management/controllers/app_scope_controller.dart';
 import '../../../utils/constants/text_strings.dart';
 import '../../product_management/models/order_model.dart';
 import '../models/user_model.dart';
+import 'customer_card_access.dart';
 
 import 'package:t_utils/t_utils.dart';
 
@@ -28,6 +31,8 @@ class CustomerDetailController extends GetxController {
   final PriceCategoryRepository priceCategoryRepository = Get.find<PriceCategoryRepository>();
   final CreditLimitRepository creditLimitRepository = Get.find<CreditLimitRepository>();
   final CompanySettingsRepository companySettingsRepository = Get.find<CompanySettingsRepository>();
+  final CustomerProductRulesRepository productRulesRepository =
+      Get.find<CustomerProductRulesRepository>();
 
   RxBool ordersLoading = true.obs;
   RxBool addressesLoading = true.obs;
@@ -53,6 +58,21 @@ class CustomerDetailController extends GetxController {
   /// kapsam dışı şirket API'den hiç gelmez.
   RxBool companySettingsLoading = true.obs;
   RxList<UserCompanySetting> companySettings = <UserCompanySetting>[].obs;
+
+  /// FAZ 43 (K35.11) — müşterinin 1C sözleşmesindeki fiyat tipi, şirket başına
+  /// **öneri**. Kapsam dışı şirket API'den hiç gelmez.
+  RxBool priceSuggestionsLoading = true.obs;
+  RxList<UserPriceSuggestion> priceSuggestions = <UserPriceSuggestion>[].obs;
+  RxString priceSuggestionsError = ''.obs;
+
+  /// Öneri işlemi süren şirket (o şirketin düğmeleri kilitlenir).
+  RxString suggestionBusySourceId = ''.obs;
+
+  /// FAZ 43 — müşteri × ürün kurallarının şirket başına bloğu; kart yalnız
+  /// özetini (sayılar, kanal, katalog modu) gösterir, düzenleme ayrı sayfada.
+  RxBool productRulesLoading = true.obs;
+  RxList<CustomerProductRuleCompany> productRuleBlocks = <CustomerProductRuleCompany>[].obs;
+  RxString productRulesError = ''.obs;
   RxInt sortColumnIndex = 1.obs;
   RxBool sortAscending = true.obs;
   RxList<bool> selectedRows = <bool>[].obs;
@@ -98,6 +118,9 @@ class CustomerDetailController extends GetxController {
       await getPriceCategoryAssignments();
       await getCreditLimits();
       await getCompanySettings();
+      // FAZ 43 — hata olursa kart yine çizilir; satır "okunamadı" der.
+      await getPriceSuggestions();
+      await getProductRuleSummary();
 
     } catch (e, stackTrace) {
       print("❌ GENEL INIT HATASI: $e");
@@ -517,6 +540,164 @@ class CustomerDetailController extends GetxController {
     }
   }
 
+  // ── FAZ 43: fiyat listesi önerisi (K35.11) ───────────────────────────
+  //
+  // "Uygula" = mevcut `PUT price-categories`, YALNIZ o şirket (yalnız değişen
+  // bölüm — `assigned_by` damgası); sunucu atanan liste bekleyen öneriyle
+  // aynıysa öneriyi kendiliğinden `applied` yapar. "Yok say" ve "1C'den
+  // yenile" kendi dar uçları. Hiçbiri 1C'ye yazmaz.
+
+  String get _effectiveId => customer.value.id.isNotEmpty ? customer.value.id : customerId.value;
+
+  /// Şirketin önerisi; kapsam dışıysa ya da okunamadıysa null.
+  UserPriceSuggestion? suggestionFor(String erpSourceId) =>
+      priceSuggestions.firstWhereOrNull((s) => s.erpSourceId == erpSourceId);
+
+  Future<void> getPriceSuggestions() async {
+    if (_effectiveId.isEmpty) return;
+    try {
+      priceSuggestionsLoading.value = true;
+      priceSuggestionsError.value = '';
+      priceSuggestions.assignAll(await productRulesRepository.getPriceSuggestions(_effectiveId));
+    } catch (e) {
+      // Sessiz: uç yoksa (FAZ 42 API'si yayında değilse) kartın geri kalanı
+      // çalışmaya devam etsin; satır sebebi gösterir.
+      priceSuggestionsError.value = e.toString();
+    } finally {
+      priceSuggestionsLoading.value = false;
+    }
+  }
+
+  /// Öneriyi uygular: önerilen liste bu şirkette `manual` atanır.
+  Future<void> applyPriceSuggestion(UserPriceSuggestion suggestion) async {
+    if (!suggestion.canApply || !CustomerCardAccess.canEdit(suggestion.erpSourceId)) return;
+    if (suggestionBusySourceId.value.isNotEmpty) return;
+
+    try {
+      suggestionBusySourceId.value = suggestion.erpSourceId;
+      await savePriceCategoryAssignments(
+        {suggestion.erpSourceId: suggestion.priceCategoryId},
+        sessiz: true,
+      );
+      // Seçenekler de tazelensin: önerilen liste müşteriye sunulanlardan
+      // değilse açılır listede ancak böyle görünür.
+      await getPriceCategoryAssignments();
+      await getPriceSuggestions();
+      await getProductRuleSummary();
+      TLoaders.successSnackBar(
+        title: TTexts.success.tr,
+        message: TTexts.priceSuggestionApplied.tr,
+      );
+    } catch (e) {
+      TLoaders.errorSnackBar(title: TTexts.ohSnap.tr, message: e.toString());
+    } finally {
+      suggestionBusySourceId.value = '';
+    }
+  }
+
+  /// Öneriyi "yok say" (`dismissed`). Atamaya dokunmaz.
+  Future<void> dismissPriceSuggestion(UserPriceSuggestion suggestion) async {
+    if (!suggestion.isPending || !CustomerCardAccess.canEdit(suggestion.erpSourceId)) return;
+    if (suggestionBusySourceId.value.isNotEmpty) return;
+
+    try {
+      suggestionBusySourceId.value = suggestion.erpSourceId;
+      priceSuggestions.assignAll(await productRulesRepository.dismissPriceSuggestion(
+          _effectiveId, suggestion.erpSourceCode));
+      TLoaders.successSnackBar(
+        title: TTexts.success.tr,
+        message: TTexts.priceSuggestionDismissed.tr,
+      );
+    } catch (e) {
+      TLoaders.errorSnackBar(title: TTexts.ohSnap.tr, message: e.toString());
+    } finally {
+      suggestionBusySourceId.value = '';
+    }
+  }
+
+  /// Müşterinin IIN/BIN'iyle 1C'deki sözleşme fiyat tipini yeniden okur
+  /// (**okuma** script'i — 1C'ye yazmaz, atama yapmaz). Tek şirket.
+  Future<void> refreshPriceSuggestion(String erpSourceId, String erpSourceCode) async {
+    if (!CustomerCardAccess.canEdit(erpSourceId)) return;
+    if (suggestionBusySourceId.value.isNotEmpty) return;
+
+    try {
+      suggestionBusySourceId.value = erpSourceId;
+      final result = await productRulesRepository.refreshPriceSuggestions(
+        _effectiveId,
+        erpSource: erpSourceCode,
+      );
+      priceSuggestions.assignAll(result.suggestions);
+      priceSuggestionsError.value = '';
+
+      final row = result.refreshed.firstWhereOrNull((r) => r.erpSourceId == erpSourceId) ??
+          result.refreshed.firstOrNull;
+      final outcome = row?.outcome ?? '';
+      final text = refreshOutcomeText(outcome);
+      if (outcome == 'created' || outcome == 'changed' || outcome == 'unchanged') {
+        TLoaders.successSnackBar(title: TTexts.priceSuggestionRefreshed.tr, message: text);
+      } else {
+        TLoaders.warningSnackBar(title: TTexts.priceSuggestionRefreshed.tr, message: text);
+      }
+    } on PriceSuggestionIinMissing {
+      TLoaders.warningSnackBar(
+        title: TTexts.ohSnap.tr,
+        message: TTexts.priceSuggestionIinMissing.tr,
+      );
+    } catch (e) {
+      TLoaders.errorSnackBar(title: TTexts.ohSnap.tr, message: e.toString());
+    } finally {
+      suggestionBusySourceId.value = '';
+    }
+  }
+
+  /// Yenileme sonucunun panel dilindeki karşılığı (sunucunun cümlesi Türkçe).
+  static String refreshOutcomeText(String outcome) {
+    switch (outcome) {
+      case 'created':
+        return TTexts.priceSuggestionOutcomeCreated.tr;
+      case 'changed':
+        return TTexts.priceSuggestionOutcomeChanged.tr;
+      case 'unchanged':
+        return TTexts.priceSuggestionOutcomeUnchanged.tr;
+      case 'no_price_type':
+        return TTexts.priceSuggestionOutcomeNoPriceType.tr;
+      default:
+        return TTexts.priceSuggestionOutcomeNotFound.tr;
+    }
+  }
+
+  // ── FAZ 43: müşteri × ürün kuralları (özel ürünler) ───────────────────
+
+  /// Şirketin kural bloğu; kapsam dışıysa ya da okunamadıysa null.
+  CustomerProductRuleCompany? ruleBlockFor(String erpSourceId) =>
+      productRuleBlocks.firstWhereOrNull((b) => b.erpSourceId == erpSourceId);
+
+  Future<void> getProductRuleSummary() async {
+    if (_effectiveId.isEmpty) return;
+    try {
+      productRulesLoading.value = true;
+      productRulesError.value = '';
+      productRuleBlocks.assignAll(await productRulesRepository.getRules(_effectiveId));
+    } catch (e) {
+      // Sessiz (öneriyle aynı gerekçe).
+      productRulesError.value = e.toString();
+    } finally {
+      productRulesLoading.value = false;
+    }
+  }
+
+  /// "Özel ürünler" sayfasını o şirketle açar; dönünce özet tazelenir.
+  Future<void> openProductRules(String erpSourceCode) async {
+    if (_effectiveId.isEmpty) return;
+    await Get.toNamed(
+      TRoutes.customerProductRules,
+      arguments: customer.value,
+      parameters: {'id': _effectiveId, 'erpSource': erpSourceCode},
+    );
+    await getProductRuleSummary();
+  }
+
   /// Update Customer Settings
   Future<void> updateCustomerSettings() async {
     try {
@@ -554,8 +735,11 @@ class CustomerDetailController extends GetxController {
   /// -- Search Query Filter
   void searchQuery(String query) {
     filteredCustomerOrders.assignAll(
+      // Tabloda görünen sipariş numarasıyla da aranır (ID ile arama da sürüyor).
       allCustomerOrders.where((customer) =>
-          customer.orderId.toLowerCase().contains(query.toLowerCase()) || customer.createdAt.toString().contains(query.toLowerCase())),
+          customer.orderId.toLowerCase().contains(query.toLowerCase()) ||
+          customer.orderNumber.toLowerCase().contains(query.toLowerCase()) ||
+          customer.createdAt.toString().contains(query.toLowerCase())),
     );
 
     // Notify listeners about the change
@@ -566,10 +750,11 @@ class CustomerDetailController extends GetxController {
   void sortById(int sortColumnIndex, bool ascending) {
     sortAscending.value = ascending;
     filteredCustomerOrders.sort((a, b) {
+      // Tabloda görünen numaraya göre (displayNumber: sipariş no, yoksa ID).
       if (ascending) {
-        return a.orderId.toLowerCase().compareTo(b.orderId.toLowerCase());
+        return a.displayNumber.toLowerCase().compareTo(b.displayNumber.toLowerCase());
       } else {
-        return b.orderId.toLowerCase().compareTo(a.orderId.toLowerCase());
+        return b.displayNumber.toLowerCase().compareTo(a.displayNumber.toLowerCase());
       }
     });
     this.sortColumnIndex.value = sortColumnIndex;

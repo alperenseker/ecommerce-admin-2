@@ -4,6 +4,7 @@ import 'package:cwt_ecommerce_admin_panel/utils/constants/text_strings.dart';
 import 'package:cwt_ecommerce_admin_panel/utils/constants/currency.dart';
 import 'package:get/get.dart';
 import 'package:t_utils/t_utils.dart';
+import '../../../../../../common/widgets/warehouses/warehouse_picker.dart';
 import '../../../../controllers/product/product_controller.dart';
 
 class ProductSidebarFilter extends StatefulWidget {
@@ -136,6 +137,33 @@ class _ProductSidebarFilterState extends State<ProductSidebarFilter> {
               ],
             ),
             Divider(height: TSizes().spaceBtwItems * 2),
+
+            // ── Warehouse (FAZ 46) ────────────────────────────────
+            // Seçili depolardan birinde şu an stoğu olan ürünler (K46.2);
+            // diğer süzgeçlerle VE'lenir. Depo listesi gelmediyse (uç henüz
+            // yayında değil, FAZ 46 SQL'i koşulmadı, depo verisi yok) bölüm
+            // hiç çizilmez — panel bugünkü gibi çalışır.
+            Obx(() {
+              final c = widget.controller;
+              if (c.warehouses.isEmpty) return const SizedBox.shrink();
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _SidebarSectionLabel(label: TTexts.warehouseFilterLabel.tr),
+                  SizedBox(height: TSizes().sm),
+                  WarehouseMultiSelectField(
+                    compact: true,
+                    warehouses: c.warehouses.toList(),
+                    selected: c.filterWarehouseGuids.value,
+                    loading: c.warehouseFilterLoading.value,
+                    onChanged: c.setWarehouseFilter,
+                  ),
+                  SizedBox(height: TSizes().spaceBtwItems),
+                ],
+              );
+            }),
 
             // ── Price Range ───────────────────────────────────────
             _SidebarSectionLabel(label: TTexts.priceRange.tr),

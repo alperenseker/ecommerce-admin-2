@@ -21,10 +21,17 @@ class CustomerOrdersRows extends DataTableSource {
       onTap: () => Get.toNamed(TRoutes.orderDetails, arguments: order),
       selected: controller.selectedRows[index],
       cells: [
+        // GUID 36 karakter: dar sütunda üç satıra bölünüp alttaki satırın
+        // üstüne biniyordu. Okunur numara tek satır, tamamı ipucunda.
         DataCell(
-          Text(
-            order.orderId,
-            style: Theme.of(Get.context!).textTheme.bodyLarge!.apply(color: TColors().primary),
+          Tooltip(
+            message: order.displayNumber,
+            child: Text(
+              order.displayNumber,
+              style: Theme.of(Get.context!).textTheme.bodyLarge!.apply(color: TColors().primary),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ),
         if (scope.showsMultipleSources)

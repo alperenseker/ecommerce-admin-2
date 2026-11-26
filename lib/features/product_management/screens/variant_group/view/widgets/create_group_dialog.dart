@@ -80,10 +80,18 @@ void showCreateVariantGroupDialog(BuildContext context) {
                             ),
                             title: Text(product.name,
                                 maxLines: 1, overflow: TextOverflow.ellipsis),
+                            // FAZ 37 — ambalaj (satış birimi) adı da görünsün.
                             subtitle: controller.createParentId.value == product.productId
-                                ? Text(TTexts.variantParent.tr,
+                                ? Text(
+                                    [
+                                      TTexts.variantParent.tr,
+                                      if ((product.salesUnitName ?? '').isNotEmpty)
+                                        product.salesUnitName!,
+                                    ].join(' · '),
                                     style: TextStyle(color: TColors().primary))
-                                : null,
+                                : (product.salesUnitName ?? '').isNotEmpty
+                                    ? Text(product.salesUnitName!)
+                                    : null,
                             trailing: IconButton(
                               tooltip: TTexts.variantRemoveFromSelection.tr,
                               icon: const Icon(Iconsax.close_circle),

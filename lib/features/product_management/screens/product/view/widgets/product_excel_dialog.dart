@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:t_utils/t_utils.dart';
 
+import '../../../../../../common/widgets/warehouses/warehouse_picker.dart';
 import '../../../../../../utils/constants/text_strings.dart';
 import '../../../../../data_management/controllers/category/category_controller.dart';
 import '../../../../../data_management/models/category_model.dart';
@@ -15,6 +16,9 @@ import '../../../../models/product_import_result_model.dart';
 void showProductExcelDialog(BuildContext context) {
   final controller = Get.put(ProductExcelController());
   controller.resetImport();
+  // FAZ 46 — depo süzgecinin seçenekleri her açılışta tazelenir (senkron
+  // depo listesini değiştirmiş olabilir). Okunamazsa süzgeç gizli kalır.
+  controller.loadWarehouses();
 
   showDialog(
     context: context,
@@ -51,6 +55,12 @@ class _ProductExcelDialog extends StatelessWidget {
             children: [
               Text(
                 TTexts.excelBulkEditSubtitle.tr,
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+              // FAZ 37 — satış birimi sütunlarının kuralı (sunucu da uygular).
+              SizedBox(height: TSizes().xs),
+              Text(
+                TTexts.excelSalesUnitHint.tr,
                 style: Theme.of(context).textTheme.labelMedium,
               ),
               SizedBox(height: TSizes().spaceBtwItems),
@@ -126,6 +136,19 @@ class _ExportPane extends StatelessWidget {
 
           if (controller.canPickCompany) ...[
             _CompanyPicker(controller: controller),
+            SizedBox(height: TSizes().spaceBtwItems),
+          ],
+
+          // FAZ 46 — "Склад": yalnız seçili depolardan birinde şu an stoğu
+          // olan ürünler (`WarehouseGuids`, sunucuda diğer süzgeçlerle VE).
+          // Depo yoksa (uç / SQL / veri yok) alan gösterilmez.
+          if (controller.warehouses.isNotEmpty) ...[
+            WarehouseMultiSelectField(
+              warehouses: controller.warehouses.toList(),
+              selected: filter.warehouseGuids.toSet(),
+              helperText: TTexts.warehouseFilterHelper.tr,
+              onChanged: controller.setWarehouses,
+            ),
             SizedBox(height: TSizes().spaceBtwItems),
           ],
 
@@ -277,9 +300,8 @@ class _CompanyPicker extends StatelessWidget {
         (null, TTexts.excelFilterAllCompanies.tr),
         ...sources.map((s) => (s.id, s.displayName.isEmpty ? s.code : s.displayName)),
       ],
-      onChanged: (value) => controller.filter.value = value == null
-          ? filter.copyWith(clearErpSource: true)
-          : filter.copyWith(erpSource: value),
+      // FAZ 46: şirket değişince depo seçenekleri de o şirketinkine iner.
+      onChanged: controller.setCompany,
     );
   }
 }

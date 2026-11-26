@@ -4,9 +4,12 @@ import 'package:iconsax/iconsax.dart';
 import 'package:t_utils/t_utils.dart';
 
 import '../../../../../../utils/constants/text_strings.dart';
+import '../../../../controllers/customer_card_access.dart';
 import '../../../../controllers/customer_detail_controller.dart';
+import '../../../../models/customer_product_rule_model.dart';
 import '../../../../models/user_company_setting_model.dart';
 import '../../../../models/user_credit_limit_model.dart';
+import 'customer_rule_rows.dart';
 
 /// Müşterinin **şirket başına** ayarlanabilen HER ŞEYİ tek kartta toplar.
 ///
@@ -24,6 +27,12 @@ import '../../../../models/user_credit_limit_model.dart';
 /// 🔴 **Özel indirim oranı kartta YOK** (kullanıcı kararı): veritabanında ve
 /// API'de duruyor ama hiçbir fiyat hesabına girmiyor. Kaydederken var olan
 /// değer olduğu gibi geri gönderiliyor ki sessizce sıfırlanmasın.
+///
+/// **FAZ 43:** şirket bloğuna üç satır eklendi — katalog modu (K35.8), 1C
+/// fiyat listesi önerisi (K35.11; Uygula · Yok say · 1C'den yenile) ve
+/// "özel ürünler" özeti (müşteri × ürün kuralları; düzenleme ayrı sayfada).
+/// Yazma K33.2 kilidinde (`CustomerCardAccess.canWrite`): yetki yoksa
+/// düğmeler kilitli ve sebep bir kez yazılı, hiçbir şey gizlenmez.
 class CustomerCompanySettings extends StatelessWidget {
   const CustomerCompanySettings({super.key});
 
@@ -57,12 +66,15 @@ class CustomerCompanySettings extends StatelessWidget {
                     TTexts.customerCompanySettings.tr,
                     style: Theme.of(context).textTheme.titleLarge,
                     overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
                   ),
                 ),
                 IconButton(
                   icon: const Icon(Iconsax.edit),
                   tooltip: TTexts.edit.tr,
-                  onPressed: (sirketler.isEmpty || !controller.hasEditableCompanySetting)
+                  onPressed: (sirketler.isEmpty ||
+                          !controller.hasEditableCompanySetting ||
+                          !CustomerCardAccess.canWrite)
                       ? null
                       : () => _openEditDialog(context, controller),
                 ),
@@ -73,6 +85,17 @@ class CustomerCompanySettings extends StatelessWidget {
               TTexts.customerCompanySettingsDesc.tr,
               style: Theme.of(context).textTheme.bodySmall!.apply(color: TColors().darkGrey),
             ),
+            // K33.2 — kilit sebebi kartta BİR KEZ.
+            if (!CustomerCardAccess.canWrite) ...[
+              SizedBox(height: TSizes().xs),
+              Text(
+                TTexts.customerCardNoPermission.tr,
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall!
+                    .apply(color: Colors.orange.shade800),
+              ),
+            ],
             SizedBox(height: TSizes().spaceBtwSections),
 
             if (sirketler.isEmpty)
@@ -81,6 +104,7 @@ class CustomerCompanySettings extends StatelessWidget {
               ...sirketler.map((s) => Padding(
                     padding: EdgeInsets.only(bottom: TSizes().spaceBtwSections),
                     child: _CompanyBlock(
+                      controller: controller,
                       ayar: s,
                       kredi: controller.creditFor(s.erpSourceId),
                       fiyatListesi: controller.priceCategoryLabelFor(s.erpSourceId),
@@ -113,6 +137,7 @@ class CustomerCompanySettings extends StatelessWidget {
     final krediTutar = <String, TextEditingController>{};
     final stok = <String, RxBool>{};              // stoksuz sipariş
     final minimum = <String, TextEditingController>{};
+    final katalog = <String, RxString>{};         // FAZ 43 — katalog modu
 
     // Başlangıç değerleri — "değişti mi" karşılaştırması bunlara göre.
     final ilkFiyat = <String, String?>{};
@@ -120,7 +145,7 @@ class CustomerCompanySettings extends StatelessWidget {
     final ilkSirket = <String, String>{};
 
     String krediImza(bool acik, bool sinirsiz, String tutar) => '$acik|$sinirsiz|$tutar';
-    String sirketImza(bool s, String min) => '$s|$min';
+    String sirketImza(bool s, String min, String mod) => '$s|$min|$mod';
 
     for (final s in duzenlenebilir) {
       final id = s.erpSourceId;
@@ -145,7 +170,8 @@ class CustomerCompanySettings extends StatelessWidget {
           : '';
       stok[id] = s.canOrderWithoutStock.obs;
       minimum[id] = TextEditingController(text: min);
-      ilkSirket[id] = sirketImza(s.canOrderWithoutStock, min);
+      katalog[id] = s.catalogMode.obs;
+      ilkSirket[id] = sirketImza(s.canOrderWithoutStock, min, s.catalogMode);
     }
 
     Get.dialog(
@@ -302,6 +328,16 @@ class CustomerCompanySettings extends StatelessWidget {
                             ),
                           ),
                         ),
+                        SizedBox(height: TSizes().spaceBtwInputFields),
+
+                        // ── 4) Katalog modu (FAZ 43, K35.8) ────────────
+                        Obx(() => CatalogModeField(
+                              value: katalog[id]!.value,
+                              block: controller.ruleBlockFor(id),
+                              rulesUnknown: controller.productRuleBlocks.isEmpty &&
+                                  controller.productRulesError.value.isNotEmpty,
+                              onChanged: (v) => katalog[id]!.value = v,
+                            )),
 
                         SizedBox(height: TSizes().spaceBtwItems),
                         Divider(),
@@ -352,33 +388,45 @@ class CustomerCompanySettings extends StatelessWidget {
 
                           final stokAcik = stok[id]!.value;
                           final minMetni = minimum[id]!.text.trim();
-                          if (sirketImza(stokAcik, minMetni) != ilkSirket[id]) {
+                          final mod = katalog[id]!.value;
+                          if (sirketImza(stokAcik, minMetni, mod) != ilkSirket[id]) {
                             final min = minMetni.isEmpty
                                 ? null
                                 : double.tryParse(minMetni.replaceAll(',', '.'));
 
                             // Stoksuz sipariş kapalı + minimum yok + indirim 0
-                            // ise satırı SİL. İndirim doluysa satır KORUNUR:
-                            // kartta görünmeyen bir değeri sessizce silmeyelim.
-                            sirketYuku.add(
-                                (!stokAcik && min == null && s.customDiscountRate == 0)
-                                    ? UserCompanySettingItem(
-                                        erpSourceId: id, remove: true)
-                                    : UserCompanySettingItem(
-                                        erpSourceId: id,
-                                        canOrderWithoutStock: stokAcik,
-                                        customDiscountRate: s.customDiscountRate,
-                                        minimumOrderAmount: min,
-                                      ));
+                            // + katalog tam ise satırı SİL (silmek modu da
+                            // `full`'e döndürür). İndirim doluysa ya da mod
+                            // "yalnız seçilenler"se satır KORUNUR: kartta
+                            // görünmeyen/seçili bir değeri sessizce silmeyelim.
+                            //
+                            // Mod yalnız DEĞİŞTİYSE gönderilir; null giderse
+                            // sunucu mevcut modu korur (FAZ 42 sözleşmesi).
+                            sirketYuku.add((!stokAcik &&
+                                    min == null &&
+                                    s.customDiscountRate == 0 &&
+                                    mod == CatalogMode.full)
+                                ? UserCompanySettingItem(erpSourceId: id, remove: true)
+                                : UserCompanySettingItem(
+                                    erpSourceId: id,
+                                    canOrderWithoutStock: stokAcik,
+                                    customDiscountRate: s.customDiscountRate,
+                                    minimumOrderAmount: min,
+                                    catalogMode: mod != s.catalogMode ? mod : null,
+                                  ));
                           }
                         }
 
                         Get.back();
-                        controller.saveCompanyMatrix(
-                          priceSelections: fiyatYuku,
-                          creditItems: krediYuku,
-                          settingItems: sirketYuku,
-                        );
+                        controller
+                            .saveCompanyMatrix(
+                              priceSelections: fiyatYuku,
+                              creditItems: krediYuku,
+                              settingItems: sirketYuku,
+                            )
+                            // Katalog modu kuralların "müşteri görür mü"
+                            // hesabını değiştirir: özet tazelensin.
+                            .then((_) => controller.getProductRuleSummary());
                       },
                       child: Text(TTexts.save.tr),
                     ),
@@ -393,15 +441,18 @@ class CustomerCompanySettings extends StatelessWidget {
   }
 }
 
-/// Tek şirketin bütün ayarları — dört satırlık okunur özet.
+/// Tek şirketin bütün ayarları — okunur özet: fiyat listesi, 1C önerisi,
+/// kredi, stoksuz sipariş, minimum tutar, katalog modu, özel ürünler.
 class _CompanyBlock extends StatelessWidget {
   const _CompanyBlock({
+    required this.controller,
     required this.ayar,
     required this.kredi,
     required this.fiyatListesi,
     required this.locked,
   });
 
+  final CustomerDetailController controller;
   final UserCompanySetting ayar;
   final UserCreditLimit? kredi;
   final String? fiyatListesi;
@@ -435,6 +486,10 @@ class _CompanyBlock extends StatelessWidget {
             fiyatListesi ?? TTexts.priceCategoryNotAssigned.tr,
             vurgu: fiyatListesi != null),
 
+        // FAZ 43 — 1C sözleşmesindeki fiyat tipi (öneri).
+        PriceSuggestionRow(controller: controller, erpSourceId: ayar.erpSourceId,
+            erpSourceCode: ayar.erpSourceCode),
+
         _satir(context, TTexts.creditLimit.tr, _krediMetni(),
             vurgu: kredi?.creditActive ?? false,
             renk: _krediRengi()),
@@ -455,6 +510,10 @@ class _CompanyBlock extends StatelessWidget {
               : TTexts.companySettingNone.tr,
           vurgu: ayar.minimumOrderAmount != null,
         ),
+
+        // FAZ 43 — katalog modu (K35.8) ve özel ürünler özeti.
+        CatalogModeRow(controller: controller, setting: ayar),
+        SpecialProductsRow(controller: controller, setting: ayar),
       ],
     );
   }
@@ -481,30 +540,11 @@ class _CompanyBlock extends StatelessWidget {
       {bool vurgu = false, Color? renk}) {
     final c = renk ?? (vurgu ? TColors().primary : TColors().darkGrey);
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: TSizes().spaceBtwItems / 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 150,
-            child: Text(etiket,
-                style: Theme.of(context).textTheme.bodyMedium,
-                overflow: TextOverflow.ellipsis),
-          ),
-          const Text(':'),
-          SizedBox(width: TSizes().spaceBtwItems / 2),
-          Expanded(
-            child: TContainer(
-              padding: EdgeInsets.symmetric(
-                  vertical: TSizes().sm, horizontal: TSizes().md),
-              backgroundColor: c.withValues(alpha: 0.1),
-              child: Text(deger,
-                  style: Theme.of(context).textTheme.titleMedium!.apply(color: c)),
-            ),
-          ),
-        ],
-      ),
+    // Görünüm ve dar ekran davranışı tek yerde: CardRuleRow (customer_rule_rows.dart).
+    return CardRuleRow(
+      label: etiket,
+      color: c,
+      child: Text(deger, style: Theme.of(context).textTheme.titleMedium!.apply(color: c)),
     );
   }
 }

@@ -1,15 +1,19 @@
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:t_overlay_notification/t_overlay_notification.dart';
 import 'package:t_utils/t_utils.dart';
 
 import '../../../data/repositories/bank_details/bank_details_repository.dart';
 import '../../../data/repositories/erp_sources/erp_source_repository.dart';
 import '../../../data/repositories/price_categories/price_category_repository.dart';
 import '../../../data/repositories/setting/setting_repository.dart';
+import '../../../data/repositories/warehouses/warehouse_repository.dart';
 import '../../../utils/constants/text_strings.dart';
 import '../models/erp_source_model.dart';
 import '../models/global_switches_model.dart';
 import '../models/price_category_model.dart';
 import '../models/sync_run_model.dart';
+import '../models/warehouse_model.dart';
 
 /// Şirketler ekranının denetleyicisi: şirket listesi, her şirketin misafir
 /// varsayılan fiyat listesi, senkron ayarları ve **beş genel anahtar**
@@ -24,6 +28,9 @@ class ErpSourceController extends GetxController {
   /// Yalnız "ödeme modu havaleye alınabilir mi" kontrolü için okunuyor —
   /// banka hesaplarının ekranı başka yerde (Uygulama ayarları).
   final BankDetailsRepository bankDetailsRepository = Get.find<BankDetailsRepository>();
+
+  /// FAZ 46 — şirket kartındaki "site stoğu depoları" bölümünün seçenekleri.
+  final WarehouseRepository warehouseRepository = Get.find<WarehouseRepository>();
 
   final RxBool loading = false.obs;
   final RxList<ErpSourceModel> sources = <ErpSourceModel>[].obs;
@@ -205,7 +212,6 @@ class ErpSourceController extends GetxController {
     ErpSourceModel source, {
     String? displayName,
     String? defaultPriceCategoryId,
-    bool? hideWhenNoCategory,
     bool? syncEnabled,
     int? syncHour,
     bool? isActive,
@@ -218,7 +224,6 @@ class ErpSourceController extends GetxController {
         ErpSourceUpdateDto(
           displayName: displayName,
           defaultPriceCategoryId: defaultPriceCategoryId,
-          hideWhenNoCategory: hideWhenNoCategory,
           syncEnabled: syncEnabled,
           syncHour: syncHour,
           isActive: isActive,
@@ -274,6 +279,97 @@ class ErpSourceController extends GetxController {
     } finally {
       busySourceId.value = '';
     }
+  }
+
+  // ─── FAZ 46: site stoğu depoları (K46.4) ─────────────────────────────────
+
+  /// Şirketin depoları (`GET /api/warehouses?erpSource={id}`), `IsStockSource`
+  /// işaretli. Uç yoksa ya da okunamazsa **null** — bölüm sessizce gizlenir,
+  /// kartın geri kalanı çalışmaya devam eder.
+  Future<WarehouseList?> loadStockWarehouseOptions(ErpSourceModel source) async {
+    try {
+      return await warehouseRepository.getWarehouses(erpSource: source.id);
+    } catch (e) {
+      debugPrint('FAZ 46 depo listesi alınamadı (${source.code}): $e');
+      return null;
+    }
+  }
+
+  /// Önizleme (`dryRun: true`) — hiçbir şey yazılmaz. Hata bildirilir, null döner.
+  Future<StockWarehousesResult?> previewStockWarehouses(
+      ErpSourceModel source, List<String> warehouseGuids) async {
+    try {
+      return await erpSourceRepository.setStockWarehouses(
+        source.id,
+        warehouseGuids,
+        dryRun: true,
+      );
+    } catch (e) {
+      _notifyError(e);
+      return null;
+    }
+  }
+
+  /// Ayarı kaydeder. **Boş liste = bütün depolar** (ayar kapalı, bugünkü
+  /// davranış). Dar uç `admin`'e de açık: depo seçimi o şirketin kendi
+  /// kararı (`guest-prices` / `default-price-category` deseni). Etki bir
+  /// sonraki senkronda — kart "Синхронизировать сейчас"ı öneriyor.
+  Future<StockWarehousesResult?> saveStockWarehouses(
+      ErpSourceModel source, List<String> warehouseGuids) async {
+    try {
+      busySourceId.value = source.id;
+
+      final result = await erpSourceRepository.setStockWarehouses(
+        source.id,
+        warehouseGuids,
+        dryRun: false,
+      );
+
+      // Modelin `stockWarehouses`'ı sunucudan gelsin. Yazma başarılı oldu;
+      // liste tazelenemezse bu bir kayıt hatası sayılmaz.
+      try {
+        await _refreshSources();
+      } catch (e) {
+        debugPrint('Şirket listesi tazelenemedi: $e');
+      }
+
+      _notify(
+        NotificationType.success,
+        TTexts.stockWarehousesSaved.tr,
+        TTexts.stockWarehousesNextSync.tr,
+      );
+      return result;
+    } catch (e) {
+      _notifyError(e);
+      return null;
+    } finally {
+      busySourceId.value = '';
+    }
+  }
+
+  void _notifyError(Object error) => _notify(
+        NotificationType.error,
+        TTexts.ohSnap.tr,
+        error.toString(),
+        duration: const Duration(seconds: 8),
+      );
+
+  void _notify(
+    NotificationType type,
+    String title,
+    String? subTitle, {
+    Duration duration = const Duration(seconds: 4),
+  }) {
+    final context = Get.context;
+    if (context == null || !context.mounted) return;
+    TNotificationOverlay.show(
+      context: context,
+      type: type,
+      title: title,
+      subTitle: subTitle,
+      duration: duration,
+      spacing: 10,
+    );
   }
 
   /// Faz 28 — şirketin **misafir fiyat** kararını değiştirir.

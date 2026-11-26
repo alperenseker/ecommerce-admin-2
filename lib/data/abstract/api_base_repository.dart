@@ -275,4 +275,28 @@ abstract class TApiRepositoryController<T>
       return 'Something went wrong. Please try again';
     }
   }
+
+  /// FAZ 46 — sunucunun açıkladığı hatayı (`Message` / `message`) olduğu gibi
+  /// taşır; yoksa [handleException]'a düşer.
+  ///
+  /// [handleException] alışılmadık durum kodlarında gövdeyi Map sanıp
+  /// `data['Message']` okuyor; gövdesi JSON olmayan bir hata (ör. düz metin
+  /// 405) orada **çökerdi**. Burada önce gövdenin türüne bakılıyor.
+  String describeApiError(Object e) {
+    if (e is String) return e;
+    if (e is DioException) {
+      final data = e.response?.data;
+      if (data is Map) {
+        final message = (data['Message'] ?? data['message'])?.toString();
+        if (message != null && message.isNotEmpty) return message;
+      }
+      final status = e.response?.statusCode;
+      if (e.type == DioExceptionType.badResponse &&
+          data is! Map &&
+          !const [401, 403, 404, 500].contains(status)) {
+        return '${TTexts.somethingWentWrong.tr} ($status)';
+      }
+    }
+    return handleException(e);
+  }
 }

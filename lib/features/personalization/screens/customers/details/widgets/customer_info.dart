@@ -83,9 +83,10 @@ class CustomerInfo extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Uzun firma adı tek satırda kesilmesin ("ТОО "ROYAL PROF" ДЕ…").
                       Text(controller.customer.value.fullName,
-                          style: Theme.of(context).textTheme.titleLarge, overflow: TextOverflow.ellipsis, maxLines: 1),
-                      Text(controller.customer.value.email, overflow: TextOverflow.ellipsis, maxLines: 1),
+                          style: Theme.of(context).textTheme.titleLarge, overflow: TextOverflow.ellipsis, maxLines: 2),
+                      Text(controller.customer.value.email, overflow: TextOverflow.ellipsis, maxLines: 2),
                     ],
                   ),
                 )
