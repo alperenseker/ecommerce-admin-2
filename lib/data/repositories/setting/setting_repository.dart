@@ -28,5 +28,6 @@ abstract class SettingsRepository {
     bool? retailRegistrationEnabled,
     bool? companyRegistrationEnabled,
     String? paymentMode,
+    bool? orderWithoutStockForAll,
   });
 }

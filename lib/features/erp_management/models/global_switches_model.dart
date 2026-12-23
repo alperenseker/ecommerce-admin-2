@@ -28,6 +28,11 @@ class GlobalSwitchesModel {
   /// diye panelde de anahtar değil **açılır liste** kullanılıyor.
   final String paymentMode;
 
+  /// FAZ 48 — açıkken **her müşteri** stoğu yetmeyen ürünü sipariş edebilir.
+  /// Kapalıyken yalnız kendisine şirket bazında yetki verilmiş müşteriler.
+  /// Fiyatı olmayan ürün iki durumda da satılmaz.
+  final bool orderWithoutStockForAll;
+
   /// Bugünkü akış: Halyk ePay kart ekranı.
   static const String paymentModeGateway = 'gateway';
 
@@ -46,6 +51,7 @@ class GlobalSwitchesModel {
     this.retailRegistrationEnabled = true,
     this.companyRegistrationEnabled = true,
     this.paymentMode = paymentModeGateway,
+    this.orderWithoutStockForAll = false,
   });
 
   factory GlobalSwitchesModel.fromJson(Map<String, dynamic> json) {
@@ -65,6 +71,8 @@ class GlobalSwitchesModel {
       companyRegistrationEnabled:
           json['companyRegistrationEnabled'] ?? json['CompanyRegistrationEnabled'] ?? true,
       paymentMode: paymentModes.contains(mode) ? mode : paymentModeGateway,
+      orderWithoutStockForAll:
+          json['orderWithoutStockForAll'] ?? json['OrderWithoutStockForAll'] ?? false,
     );
   }
 }

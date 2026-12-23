@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:cwt_ecommerce_admin_panel/data/abstract/api_base_repository.dart';
 import 'package:dio/dio.dart';
@@ -6,6 +7,7 @@ import 'package:get/get.dart' hide Response, FormData, MultipartFile;
 
 import '../../../features/media/models/image_model.dart';
 import '../../../utils/constants/enums.dart';
+import '../../../utils/constants/text_strings.dart';
 import '../media/media_repository.dart';
 
 class ApiMediaRepository extends TApiRepositoryController<ImageModel>
@@ -90,6 +92,47 @@ class ApiMediaRepository extends TApiRepositoryController<ImageModel>
     } catch (e) {
       print(e);
       throw handleException(e);
+    }
+  }
+
+  @override
+  Future<List<ImageModel>> convertDrawingPdf({
+    required Uint8List fileData,
+    required String fileName,
+  }) async {
+    try {
+      final response = await dio.post(
+        '${getEndpoint()}/drawing-pdf',
+        data: FormData.fromMap({
+          'file': MultipartFile.fromBytes(
+            fileData,
+            filename: fileName,
+            contentType: DioMediaType('application', 'pdf'),
+          ),
+        }),
+        options: Options(contentType: 'multipart/form-data'),
+      );
+
+      return _unwrap<List<ImageModel>>(
+        response,
+        (data) => (data as List)
+            .cast<Map<String, dynamic>>()
+            .map((image) => ImageModel(
+                  url: '',
+                  isMainImage: false,
+                  filename: image['FileName'] ?? '',
+                  contentType: image['ContentType'],
+                  localImageToDisplay: base64Decode(image['Data']),
+                ))
+            .toList(),
+      );
+    } catch (e) {
+      final body = e is DioException ? e.response?.data : null;
+      throw switch (body is Map ? body['ErrorCode'] : null) {
+        'pdf_invalid' => TTexts.pdfInvalid.tr,
+        'pdf_too_large' => TTexts.pdfTooLarge.tr,
+        _ => describeApiError(e),
+      };
     }
   }
 

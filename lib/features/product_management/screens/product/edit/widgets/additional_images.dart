@@ -33,7 +33,8 @@ class ProductAdditionalImages extends StatelessWidget {
                   Expanded(
                     flex: 3,
                     child: GestureDetector(
-                      onTap: () => controller.selectMultipleProductImages(),
+                      onTap: () => controller.selectMultipleProductImages(
+                          productId: editProductController.productId.value),
                       child: Image.asset(TImages.defaultMultiImageIcon,
                           width: 220, height: 220),
                     ),

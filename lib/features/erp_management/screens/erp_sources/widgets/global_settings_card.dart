@@ -8,7 +8,7 @@ import '../../../controllers/app_scope_controller.dart';
 import '../../../controllers/erp_source_controller.dart';
 import '../../../models/global_switches_model.dart';
 
-/// Şirketler ekranının en üstündeki "Genel ayarlar" kartı — **beş anahtar**.
+/// Şirketler ekranının en üstündeki "Genel ayarlar" kartı — **altı anahtar**.
 ///
 /// Hepsi `settings` tablosunun `GLOBAL_SETTINGS` satırında duruyor ve
 /// `PUT /api/settings` ile **kısmi** güncelleniyor: vergi/kargo/puan ayarları
@@ -23,7 +23,7 @@ import '../../../models/global_switches_model.dart';
 /// şirket admininin sistemin neden o modda olduğunu görebilmesi gerekiyor,
 /// özellikle ödeme kapalıyken.
 ///
-/// 🔴 Faz 33: kilit **kartın tamamına** yayıldı. Beş anahtarın beşi de
+/// 🔴 Faz 33: kilit **kartın tamamına** yayıldı. Anahtarların hepsi
 /// `PUT /api/settings`'e gidiyor, yani `admin` için hiçbiri yazılamıyor —
 /// üstteki ikisi (misafir fiyatı yedeği, gecelik senkron) Faz 31'de kilitsiz
 /// kalmıştı ve iyimser güncelleme yüzünden "çevrildi sanıp geri dönen" bir
@@ -46,7 +46,7 @@ class GlobalSettingsCard extends StatelessWidget {
           SizedBox(height: TSizes().spaceBtwSections),
 
           Obx(() {
-            // Kartın BEŞ anahtarı da `PUT /api/settings`'e gidiyor ve o uç
+            // Kartın BÜTÜN anahtarları `PUT /api/settings`'e gidiyor ve o uç
             // `superAdmin` kilidinde (K29.6). Kilit **arayüz kolaylığıdır**;
             // gerçek kapı ucun rol niteliğidir.
             final canWrite = AppScopeController.instance.canWriteGlobalResources;
@@ -84,6 +84,19 @@ class GlobalSettingsCard extends StatelessWidget {
                 if (!canWrite) _hint(context, TTexts.guestPricesCompanyCardHint.tr),
                 SizedBox(height: TSizes().spaceBtwSections),
 
+                /// -- FAZ 48: herkes stokta olmayan ürünü sipariş edebilir
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: controller.orderWithoutStockForAll.value,
+                  onChanged: locked
+                      ? null
+                      : (value) => controller.toggleOrderWithoutStockForAll(value),
+                  title: Text(TTexts.orderWithoutStockForAll.tr),
+                  subtitle: Text(TTexts.orderWithoutStockForAllDesc.tr),
+                ),
+                _hint(context, TTexts.orderWithoutStockForAllHint.tr),
+                SizedBox(height: TSizes().spaceBtwSections),
+
                 /// -- Gecelik senkron zamanlayıcısı
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -110,7 +123,7 @@ class GlobalSettingsCard extends StatelessWidget {
 
   /// Kayıt anahtarları + ödeme modu.
   ///
-  /// [locked] kartın tamamı için hesaplanıyor (Faz 33): beş anahtar da aynı
+  /// [locked] kartın tamamı için hesaplanıyor (Faz 33): bütün anahtarlar aynı
   /// uca (`PUT /api/settings`) gidiyor, dolayısıyla aynı kilide tabi. Sebep
   /// kartın başında bir kez yazılı — buradaki kopya **kaldırıldı**.
   List<Widget> _registrationAndPayment(BuildContext context, {required bool locked}) {

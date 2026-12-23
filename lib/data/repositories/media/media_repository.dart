@@ -17,6 +17,11 @@ abstract class MediaRepository {
       required String path,
       required String imageName});
 
+  /// Teknik çizim PDF'ini (föy) API'de ürün görsellerine çevirir; hiçbir şey
+  /// kaydedilmez. Sırayla: yalnız ürün çizimi (kapak), föyün tamamı.
+  Future<List<ImageModel>> convertDrawingPdf(
+      {required Uint8List fileData, required String fileName});
+
   /// Fetch images by media category and load count
   Future<List<ImageModel>> fetchImages(
       MediaCategory mediaCategory, int loadCount);

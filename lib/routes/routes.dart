@@ -43,6 +43,10 @@ class TRoutes {
   static const variantGroups = '/variant-groups';
   static const variantGroupDetails = '/variant-groups/details';
 
+  /// FAZ 49 — toplu satış grupları. `id` parametresi yoksa yeni grup açılır.
+  static const bulkSales = '/bulk-sales';
+  static const bulkSaleDetails = '/bulk-sales/details';
+
   static const reviews = '/reviews';
   static const createReview = '/reviews/create';
   static const editReview = '/reviews/edit';
@@ -104,6 +108,7 @@ class TRoutes {
     products,
     salesUnitSuggestions,
     variantGroups,
+    bulkSales,
     categories,
     categoryProducts,
     brands,

@@ -39,6 +39,33 @@ class MediaController extends GetxController {
 
   final Rx<String> productId = ''.obs;
 
+  /// Yükleyicinin kabul ettiği dosyalar. PDF, API'de görsele çevrilir.
+  static const List<String> acceptedMimeTypes = [
+    'image/jpeg',
+    'image/png',
+    'application/pdf',
+  ];
+
+  /// Şu an görsele çevrilen PDF sayısı.
+  final RxInt pdfsInProgress = 0.obs;
+
+  /// Seçilenlerden şimdiye kadar yüklenenler. Yarıda kalan yükleme sürdürülünce
+  /// kalanlar bunların ARKASINA eklenir; yoksa kapak değişirdi.
+  int _uploadedCount = 0;
+
+  /// Seçim oturumu. Pencere kapandıktan sonra gelen PDF sonucu, pencere yeniden
+  /// açılmış olsa bile eski oturuma aittir ve listeye eklenmez.
+  int _selection = 0;
+
+  /// Yükleyici penceresi açılırken ve vazgeçilip kapatılınca: önceki seçim,
+  /// süren PDF çevirmeleri ve yarım kalan sıra unutulur.
+  void startNewSelection() {
+    _selection++;
+    selectedImagesToUpload.clear();
+    pdfsInProgress.value = 0;
+    _uploadedCount = 0;
+  }
+
   /// Select Local Images on Button Press
   Future<void> selectLocalImages() async {
     try {
@@ -50,32 +77,62 @@ class MediaController extends GetxController {
         return;
       }
       final files = await dropzoneController!
-          .pickFiles(multiple: true, mime: ['image/jpeg', 'image/png']);
+          .pickFiles(multiple: true, mime: acceptedMimeTypes);
 
-      if (files.isNotEmpty) {
-        for (var file in files) {
-          // Retrieve file data as Uint8List
-          final bytes = await dropzoneController!.getFileData(file);
-
-          // Extract file metadata
-          final filename = await dropzoneController!.getFilename(file);
-          final mimeType = await dropzoneController!.getFileMIME(file);
-
-          final image = ImageModel(
-            url: '',
-            folder: '',
-            isMainImage: false,
-            uploadedBy: '',
-            filename: filename,
-            contentType: mimeType,
-            localImageToDisplay: Uint8List.fromList(bytes),
-          );
-
-          selectedImagesToUpload.add(image);
-        }
+      final selection = _selection;
+      for (var file in files) {
+        // PDF çevrilirken pencere kapatıldıysa kalan dosyalar eklenmez.
+        if (selection != _selection) return;
+        await addLocalFile(file);
       }
     } catch (e) {
       TNotificationOverlay.error(context: Get.context!, title: e.toString());
+    }
+  }
+
+  /// Seçilen ya da sürüklenen dosyayı yükleme listesine ekler. Teknik çizim
+  /// PDF'i önce API'de görsele çevrilir: yalnız ürün (kapak) + föyün tamamı.
+  Future<void> addLocalFile(DropzoneFileInterface file) async {
+    // Retrieve file data as Uint8List
+    final bytes = await dropzoneController!.getFileData(file);
+
+    // Extract file metadata
+    final filename = await dropzoneController!.getFilename(file);
+    final mimeType = await dropzoneController!.getFileMIME(file);
+
+    if (mimeType == 'application/pdf') {
+      await _addDrawingPdf(bytes, filename);
+      return;
+    }
+
+    selectedImagesToUpload.add(ImageModel(
+      url: '',
+      folder: '',
+      isMainImage: false,
+      uploadedBy: '',
+      filename: filename,
+      contentType: mimeType,
+      localImageToDisplay: Uint8List.fromList(bytes),
+    ));
+  }
+
+  Future<void> _addDrawingPdf(Uint8List bytes, String filename) async {
+    final selection = _selection;
+    pdfsInProgress.value++;
+    try {
+      final images = await mediaRepository.convertDrawingPdf(
+          fileData: bytes, fileName: filename);
+
+      if (selection == _selection) selectedImagesToUpload.addAll(images);
+    } catch (e) {
+      if (selection != _selection) return;
+      TNotificationOverlay.error(
+        context: Get.context!,
+        title: filename,
+        subTitle: e.toString(),
+      );
+    } finally {
+      if (selection == _selection) pdfsInProgress.value--;
     }
   }
 
@@ -138,9 +195,10 @@ class MediaController extends GetxController {
         throw 'Product ID is not set. Please try again.';
       }
 
-      for (int i = selectedImagesToUpload.length - 1; i >= 0; i--) {
-        final selectedImage = selectedImagesToUpload[i];
-
+      // Baştan sona yüklenir: API görselleri geliş sırasıyla saklıyor ve görseli
+      // olmayan ürünün kapağını İLK gelenden yapıyor. Çizim PDF'inde kapak föy
+      // değil ürün çizimi olmalı, "Kaydet"e basılmasa bile.
+      for (final selectedImage in List.of(selectedImagesToUpload)) {
         final uploadedImage = await mediaRepository.uploadImageFile(
           fileData: selectedImage.localImageToDisplay!,
           mimeType: selectedImage.contentType!,
@@ -150,9 +208,10 @@ class MediaController extends GetxController {
 
         if (uploadedImage.url.isEmpty) continue;
 
-        selectedImagesToUpload.removeAt(i);
-        productImages.insert(0, uploadedImage);
+        selectedImagesToUpload.remove(selectedImage);
+        productImages.insert(_uploadedCount++, uploadedImage);
       }
+      _uploadedCount = 0;
 
       Get.back();
       TFullScreenLoader.stopLoading();

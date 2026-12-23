@@ -41,6 +41,8 @@ import 'package:cwt_ecommerce_admin_panel/data/repositories/user/user_repository
 import 'package:cwt_ecommerce_admin_panel/data/repositories/user/company_settings_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/user/credit_limit_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/user/user_settings_repository.dart';
+import 'package:cwt_ecommerce_admin_panel/data/repositories/bulk_sales/api_bulk_sales_repository.dart';
+import 'package:cwt_ecommerce_admin_panel/data/repositories/bulk_sales/bulk_sales_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/variant_groups/api_variant_groups_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/data/repositories/variant_groups/variant_groups_repository.dart';
 import 'package:cwt_ecommerce_admin_panel/utils/constants/sizes.dart';
@@ -103,6 +105,7 @@ Future<void> main() async {
   Get.put<OrderRepository>(ApiOrderRepository());
   Get.put<ProductRepository>(ApiProductRepository());
   Get.put<VariantGroupsRepository>(ApiVariantGroupsRepository());
+  Get.put<BulkSalesRepository>(ApiBulkSalesRepository()); // FAZ 49
   Get.put<ReviewRepository>(ApiReviewsRepository());
   Get.put<OrderStatsRepository>(ApiOrderStatsRepository());
   Get.put<UserRepository>(ApiUserRepository());

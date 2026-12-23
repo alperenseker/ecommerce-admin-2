@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart' as TNotificationOverlay;
 import 'package:flutter_dropzone/flutter_dropzone.dart';
@@ -7,10 +5,10 @@ import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:t_utils/t_utils.dart';
 
+import '../../../../../common/widgets/images/averaged_resize_image.dart';
 import '../../../../../utils/constants/image_strings.dart';
 import '../../../../../utils/constants/text_strings.dart';
 import '../../../controllers/media_controller.dart';
-import '../../../models/image_model.dart';
 
 class MediaUploader extends StatelessWidget {
   const MediaUploader({
@@ -70,7 +68,7 @@ class MediaUploader extends StatelessWidget {
                       alignment: Alignment.center,
                       children: [
                         DropzoneView(
-                          mime: const ['image/jpeg', 'image/png'],
+                          mime: MediaController.acceptedMimeTypes,
                           cursor: CursorType.Default,
                           operation: DragOperation.copy,
                           onCreated: (ctrl) {
@@ -92,28 +90,7 @@ class MediaUploader extends StatelessWidget {
                               return;
                             }
 
-                            // Retrieve file data as Uint8List
-                            final bytes = await controller.dropzoneController!
-                                .getFileData(ev);
-
-                            // Extract file metadata
-                            final filename = await controller
-                                .dropzoneController!
-                                .getFilename(ev);
-                            final mimeType = await controller
-                                .dropzoneController!
-                                .getFileMIME(ev);
-
-                            final image = ImageModel(
-                              url: '',
-                              folder: '',
-                              isMainImage: false,
-                              uploadedBy: '',
-                              filename: filename,
-                              contentType: mimeType,
-                              localImageToDisplay: Uint8List.fromList(bytes),
-                            );
-                            controller.selectedImagesToUpload.add(image);
+                            await controller.addLocalFile(ev);
                           },
                           onDropInvalid: (ev) =>
                               print('Zone invalid MIME: $ev'),
@@ -128,6 +105,8 @@ class MediaUploader extends StatelessWidget {
                                 width: 50, height: 50),
                             SizedBox(height: TSizes().spaceBtwItems),
                             Text(TTexts.dragAndDropImagesHere.tr),
+                            Text(TTexts.acceptedImageFiles.tr,
+                                style: Theme.of(context).textTheme.bodySmall),
                             SizedBox(height: TSizes().spaceBtwItems),
                             Obx(() => OutlinedButton(
                                   onPressed: controller.dropzoneReady.value
@@ -146,6 +125,24 @@ class MediaUploader extends StatelessWidget {
 
             SizedBox(height: TSizes().spaceBtwSections),
 
+            // PDF görsele çevrilirken
+            Obx(() => controller.pdfsInProgress.value == 0
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: EdgeInsets.only(bottom: TSizes().spaceBtwItems),
+                    child: Row(
+                      children: [
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        SizedBox(width: TSizes().spaceBtwItems),
+                        Text(TTexts.preparingPdfImages.tr),
+                      ],
+                    ),
+                  )),
+
             // Show locally selected images
             Obx(() => (controller.selectedImagesToUpload.isNotEmpty)
                 ? Column(
@@ -157,47 +154,77 @@ class MediaUploader extends StatelessWidget {
                         runSpacing: TSizes().spaceBtwItems / 2,
                         children: controller.selectedImagesToUpload
                             .where((image) => image.localImageToDisplay != null)
-                            .map((element) => TImageUploader(
-                                  width: 90,
-                                  height: 90,
-                                  top: TSizes().sm / 2,
-                                  right: TSizes().sm / 2,
-                                  left: null,
-                                  bottom: null,
-                                  icon: Iconsax.trash,
-                                  imageType: ImageType.memory,
-                                  memoryImage: element.localImageToDisplay,
-                                  onIconButtonPressed: () => controller
-                                      .selectedImagesToUpload
-                                      .remove(element),
+                            .map((element) => Stack(
+                                  children: [
+                                    Container(
+                                      width: 140,
+                                      height: 140,
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: TColors().lightBackground,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Image(
+                                          image: AveragedResizeImage(
+                                            MemoryImage(
+                                                element.localImageToDisplay!),
+                                            width: 280,
+                                          ),
+                                          fit: BoxFit.contain,
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      top: TSizes().sm / 2,
+                                      right: TSizes().sm / 2,
+                                      child: TIcon(
+                                        icon: Iconsax.trash,
+                                        size: TSizes().md,
+                                        color: Colors.white,
+                                        backgroundColor: TColors()
+                                            .primary
+                                            .withValues(alpha: 0.9),
+                                        onPressed: () => controller
+                                            .selectedImagesToUpload
+                                            .remove(element),
+                                      ),
+                                    ),
+                                  ],
                                 ))
                             .toList(),
                       ),
                       SizedBox(height: TSizes().spaceBtwSections),
                       SizedBox(
                         width: double.infinity,
+                        // PDF çevrilirken kapalı: sonuç yükleme sürerken gelirse
+                        // pencereyle birlikte kaybolurdu.
                         child: ElevatedButton(
-                            onPressed: () =>
-                                controller.uploadImagesConfirmation(),
+                            onPressed: controller.pdfsInProgress.value > 0
+                                ? null
+                                : () => controller.uploadImagesConfirmation(),
                             child: Text(TTexts.uploadImages.tr)),
                       )
                     ],
                   )
-                : Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Column(
+                : controller.pdfsInProgress.value > 0
+                    ? const SizedBox.shrink()
+                    : Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Iconsax.box_search,
-                              color: TColors().primary, size: 80),
-                          SizedBox(height: TSizes().spaceBtwItems),
-                          Text(TTexts.itsEmptyHere.tr,
-                              style: Theme.of(context).textTheme.bodyMedium),
+                          Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Iconsax.box_search,
+                                  color: TColors().primary, size: 80),
+                              SizedBox(height: TSizes().spaceBtwItems),
+                              Text(TTexts.itsEmptyHere.tr,
+                                  style: Theme.of(context).textTheme.bodyMedium),
+                            ],
+                          ),
                         ],
-                      ),
-                    ],
-                  )),
+                      )),
             SizedBox(height: isSideBar ? null : TSizes().spaceBtwSections),
           ],
         ),

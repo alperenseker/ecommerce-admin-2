@@ -7,6 +7,7 @@ import 'package:cwt_ecommerce_admin_panel/features/product_management/controller
 import 'package:cwt_ecommerce_admin_panel/features/product_management/controllers/product/edit_product_controller.dart';
 import 'package:cwt_ecommerce_admin_panel/features/product_management/controllers/product/product_images_controller.dart';
 import 'package:cwt_ecommerce_admin_panel/features/product_management/controllers/product/sales_unit_suggestions_controller.dart';
+import 'package:cwt_ecommerce_admin_panel/features/product_management/controllers/bulk_sale/bulk_sale_detail_controller.dart';
 import 'package:cwt_ecommerce_admin_panel/features/product_management/controllers/variant_group/variant_group_detail_controller.dart';
 import 'package:cwt_ecommerce_admin_panel/features/role_management/screens/roles_and_permissions/view/role.dart';
 import 'package:get/get.dart';
@@ -53,6 +54,8 @@ import '../features/product_management/screens/product/edit/edit_product.dart';
 import '../features/product_management/screens/product/view/products.dart';
 import '../features/product_management/screens/review/create/create_review.dart';
 import '../features/product_management/screens/sales_unit_suggestions/sales_unit_suggestions.dart';
+import '../features/product_management/screens/bulk_sale/detail/bulk_sale_detail.dart';
+import '../features/product_management/screens/bulk_sale/view/bulk_sales.dart';
 import '../features/product_management/screens/variant_group/detail/variant_group_detail.dart';
 import '../features/product_management/screens/variant_group/view/variant_groups.dart';
 import '../features/product_management/screens/review/view/reviews.dart';
@@ -135,6 +138,16 @@ class VariantGroupDetailBinding extends Bindings {
   void dependencies() {
     Get.delete<VariantGroupDetailController>();
     Get.put(VariantGroupDetailController());
+  }
+}
+
+/// FAZ 49 — her açılışta taze [BulkSaleDetailController]: `id` parametresi
+/// yeniden okunsun, önceki grubun ürünleri kalmasın.
+class BulkSaleDetailBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.delete<BulkSaleDetailController>();
+    Get.put(BulkSaleDetailController());
   }
 }
 
@@ -286,6 +299,17 @@ class TAppRoute {
         name: TRoutes.variantGroupDetails,
         page: () => const VariantGroupDetailScreen(),
         binding: VariantGroupDetailBinding(),
+        middlewares: [TRouteMiddleware()]),
+
+    // FAZ 49 — toplu satış
+    GetPage(
+        name: TRoutes.bulkSales,
+        page: () => const BulkSalesScreen(),
+        middlewares: [TRouteMiddleware()]),
+    GetPage(
+        name: TRoutes.bulkSaleDetails,
+        page: () => const BulkSaleDetailScreen(),
+        binding: BulkSaleDetailBinding(),
         middlewares: [TRouteMiddleware()]),
 
     GetPage(

@@ -189,12 +189,23 @@ class VariantProductPickModel {
     this.mainImage,
     this.erpSource,
     this.salesUnitName,
+    this.minOrderQty,
+    this.orderStep,
+    this.stockAmount = 0,
+    this.isActive = true,
   });
 
   final String productId;
   final String name;
   final String? sku;
   final String? mainImage;
+
+  /// FAZ 49 — toplu satış grubu kurarken gereken alanlar: adet kuralı
+  /// (en az / adım), stok ve ürünün satışta olup olmadığı.
+  final int? minOrderQty;
+  final int? orderStep;
+  final int stockAmount;
+  final bool isActive;
 
   /// FAZ 37 — satış birimi adı: grup kurarken aynı ürünün ambalajları
   /// ("Комплект 33 кг", "Комплект 29,7 кг") kolay seçilsin.
@@ -212,6 +223,10 @@ class VariantProductPickModel {
       mainImage: json['MainImage'],
       erpSource: json['ErpSource'],
       salesUnitName: json['SalesUnitName'],
+      minOrderQty: json['MinOrderQty'],
+      orderStep: json['OrderStep'],
+      stockAmount: json['StockAmount'] ?? 0,
+      isActive: json['IsActive'] ?? true,
     );
   }
 }

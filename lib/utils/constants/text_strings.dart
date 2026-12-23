@@ -218,6 +218,10 @@ class TTexts {
   static const String uploadImages = "uploadImages";
   static const String selectImages = "selectImages";
   static const String dragAndDropImagesHere = "dragAndDropImagesHere";
+  static const String acceptedImageFiles = "acceptedImageFiles";
+  static const String preparingPdfImages = "preparingPdfImages";
+  static const String pdfInvalid = "pdfInvalid";
+  static const String pdfTooLarge = "pdfTooLarge";
   static const String selectStorageType = "selectStorageType";
   static const String chooseStorage = "chooseStorage";
   static const String selectFolder = "selectFolder";
@@ -1545,4 +1549,39 @@ class TTexts {
   static const String stockWarehousesSaved = "stockWarehousesSaved";
   static const String stockWarehousesNextSync = "stockWarehousesNextSync";
   static const String stockWarehousesEmpty = "stockWarehousesEmpty";
+
+  // -- FAZ 48: herkese stoksuz sipariş
+  static const String orderWithoutStockForAll = "orderWithoutStockForAll";
+  static const String orderWithoutStockForAllDesc = "orderWithoutStockForAllDesc";
+  static const String orderWithoutStockForAllHint = "orderWithoutStockForAllHint";
+
+  // -- FAZ 49: toplu satış grupları
+  static const String bulkSales = "bulkSales";
+  static const String bulkSalesHint = "bulkSalesHint";
+  static const String bulkSalesEmpty = "bulkSalesEmpty";
+  static const String bulkSaleCreate = "bulkSaleCreate";
+  static const String bulkSaleEdit = "bulkSaleEdit";
+  static const String bulkSaleName = "bulkSaleName";
+  static const String bulkSaleNameHint = "bulkSaleNameHint";
+  static const String bulkSaleDescription = "bulkSaleDescription";
+  static const String bulkSaleOrder = "bulkSaleOrder";
+  static const String bulkSaleOrderHint = "bulkSaleOrderHint";
+  static const String bulkSaleActive = "bulkSaleActive";
+  static const String bulkSaleActiveHint = "bulkSaleActiveHint";
+  static const String bulkSaleProducts = "bulkSaleProducts";
+  static const String bulkSaleProductsHint = "bulkSaleProductsHint";
+  static const String bulkSaleAddProducts = "bulkSaleAddProducts";
+  static const String bulkSaleNoProducts = "bulkSaleNoProducts";
+  static const String bulkSaleVisibleCount = "bulkSaleVisibleCount";
+  static const String bulkSaleHiddenProduct = "bulkSaleHiddenProduct";
+  static const String bulkSaleHiddenProductHint = "bulkSaleHiddenProductHint";
+  static const String bulkSaleQuantityRule = "bulkSaleQuantityRule";
+  static const String bulkSaleQuantityInvalid = "bulkSaleQuantityInvalid";
+  static const String bulkSaleRemoveProduct = "bulkSaleRemoveProduct";
+  static const String bulkSaleNameRequired = "bulkSaleNameRequired";
+  static const String bulkSaleProductsRequired = "bulkSaleProductsRequired";
+  static const String bulkSaleSaved = "bulkSaleSaved";
+  static const String bulkSaleDelete = "bulkSaleDelete";
+  static const String bulkSaleDeleteConfirm = "bulkSaleDeleteConfirm";
+  static const String bulkSaleDeleted = "bulkSaleDeleted";
 }

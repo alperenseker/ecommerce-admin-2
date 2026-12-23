@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:t_utils/t_utils.dart';
 
+import 'averaged_resize_image.dart';
+
 /// Ürün küçük resimleri için ağ görseli.
 ///
-/// TImage'ten farkı: görseli hedef boyutta decode ettirir (memCacheWidth) ve
+/// TImage'ten farkı: görselin bellekte yalnız küçültülmüş hâlini tutar ve
 /// web'de HttpGet yöntemini kullanır. Orijinal dosyalar 3000px+ olduğundan
 /// tam boy decode, CanvasKit'te bellek baskısı altında sessizce başarısız
 /// olup hata ikonu basıyordu. Hata durumunda konsola URL + neden yazar.
@@ -47,15 +49,20 @@ class TNetworkThumb extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
-        child: CachedNetworkImage(
-          imageUrl: url,
+        child: Image(
+          image: AveragedResizeImage(
+            CachedNetworkImageProvider(
+              url,
+              imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
+            ),
+            width: decodeWidth,
+          ),
           fit: fit,
-          memCacheWidth: decodeWidth,
-          imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
-          placeholder: (context, _) =>
-              TShimmer(width: width, height: height, radius: borderRadius),
-          errorWidget: (context, failedUrl, error) {
-            debugPrint('TNetworkThumb yüklenemedi: $failedUrl — $error');
+          frameBuilder: (context, child, frame, _) => frame == null
+              ? TShimmer(width: width, height: height, radius: borderRadius)
+              : child,
+          errorBuilder: (context, error, _) {
+            debugPrint('TNetworkThumb yüklenemedi: $url — $error');
             return const Icon(Iconsax.image5, color: Colors.red);
           },
         ),

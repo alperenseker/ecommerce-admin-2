@@ -57,6 +57,9 @@ class ErpSourceController extends GetxController {
   final RxBool companyRegistrationEnabled = true.obs;
   final RxString paymentMode = GlobalSwitchesModel.paymentModeGateway.obs;
 
+  /// FAZ 48 — "herkes stokta olmayan ürünü sipariş edebilir".
+  final RxBool orderWithoutStockForAll = false.obs;
+
   /// Aktif banka hesabı **hiç olmayan** aktif şirketlerin görünen adları.
   ///
   /// `transfer_only` seçilmeden önceki canlı uyarının kaynağı: hesabı olmayan
@@ -126,6 +129,7 @@ class ErpSourceController extends GetxController {
       retailRegistrationEnabled.value = switches.retailRegistrationEnabled;
       companyRegistrationEnabled.value = switches.companyRegistrationEnabled;
       paymentMode.value = switches.paymentMode;
+      orderWithoutStockForAll.value = switches.orderWithoutStockForAll;
     } catch (e) {
       TLoaders.errorSnackBar(title: TTexts.ohSnap.tr, message: e.toString());
     } finally {
@@ -461,6 +465,24 @@ class ErpSourceController extends GetxController {
       );
     } catch (e) {
       hidePricesForGuests.value = previous;
+      TLoaders.errorSnackBar(title: TTexts.ohSnap.tr, message: e.toString());
+    }
+  }
+
+  /// FAZ 48 — "herkes stokta olmayan ürünü sipariş edebilir" anahtarı.
+  /// Müşteriye tek tek verilen yetkiye (müşteri → şirket ayarları) dokunmaz.
+  Future<void> toggleOrderWithoutStockForAll(bool value) async {
+    final previous = orderWithoutStockForAll.value;
+    orderWithoutStockForAll.value = value;
+
+    try {
+      await settingsRepository.updateGlobalSwitches(orderWithoutStockForAll: value);
+      TLoaders.successSnackBar(
+        title: TTexts.success.tr,
+        message: TTexts.globalSettingsSaved.tr,
+      );
+    } catch (e) {
+      orderWithoutStockForAll.value = previous;
       TLoaders.errorSnackBar(title: TTexts.ohSnap.tr, message: e.toString());
     }
   }

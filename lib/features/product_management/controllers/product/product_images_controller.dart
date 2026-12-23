@@ -30,7 +30,7 @@ class ProductImagesController extends GetxController {
     final controller = Get.find<MediaController>();
 
     // Reset previous selection
-    controller.selectedImagesToUpload.clear();
+    controller.startNewSelection();
 
     // Show MediaUploader dialog
     await Get.dialog(
@@ -57,7 +57,7 @@ class ProductImagesController extends GetxController {
     final controller = Get.find<MediaController>();
 
     // Reset previous selection
-    controller.selectedImagesToUpload.clear();
+    controller.startNewSelection();
 
     // Show MediaUploader dialog
     await Get.dialog(
@@ -83,7 +83,7 @@ class ProductImagesController extends GetxController {
         productId ?? ''; // Set productId in MediaController
 
     // Clear previous selection
-    mediaController.selectedImagesToUpload.clear();
+    mediaController.startNewSelection();
 
     print(mediaController.selectedImagesToUpload);
 
@@ -94,19 +94,19 @@ class ProductImagesController extends GetxController {
       ),
     );
 
-    // If user selected images
+    // Ürün düzenleme: görselleri penceredeki "Yükle" düğmesi kaydeder. Pencere
+    // ona basılmadan kapatıldıysa vazgeçilmiştir, kalan seçim bırakılır.
+    if (productId != null) {
+      mediaController.startNewSelection();
+      return;
+    }
+
+    // Ürün oluşturma: ürün henüz yok, seçilenler formda tutulur
     if (mediaController.selectedImagesToUpload.isNotEmpty) {
-      // For "creating" products: just store locally in additionalProductImagesUrls
-      // For "editing" products: you can also immediately upload if productId exists
       mediaController.productImages.assignAll([
         ...mediaController.productImages,
         ...mediaController.selectedImagesToUpload.map((e) => e),
       ]);
-
-      // Optional: upload immediately if productId exists
-      if (productId != null) {
-        await mediaController.uploadImages();
-      }
 
       mediaController.selectedImagesToUpload.clear();
     }

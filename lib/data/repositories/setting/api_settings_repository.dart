@@ -114,6 +114,7 @@ class ApiSettingsRepository extends TApiRepositoryController<SettingsModel>
     bool? retailRegistrationEnabled,
     bool? companyRegistrationEnabled,
     String? paymentMode,
+    bool? orderWithoutStockForAll,
   }) async {
     final body = <String, dynamic>{};
     if (hidePricesForGuests != null) body['HidePricesForGuests'] = hidePricesForGuests;
@@ -126,6 +127,10 @@ class ApiSettingsRepository extends TApiRepositoryController<SettingsModel>
       body['CompanyRegistrationEnabled'] = companyRegistrationEnabled;
     }
     if (paymentMode != null) body['PaymentMode'] = paymentMode;
+    // FAZ 48
+    if (orderWithoutStockForAll != null) {
+      body['OrderWithoutStockForAll'] = orderWithoutStockForAll;
+    }
     if (body.isEmpty) return;
 
     try {
